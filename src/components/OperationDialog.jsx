@@ -253,7 +253,7 @@ export function OperationDialog({
                 />
                 <p className="muted">
                   {isCategory
-                    ? 'Kategori hanya dapat dihapus jika tidak direferensikan oleh aset aktif maupun aset yang telah dihapus.'
+                    ? 'Kategori dapat dihapus jika tidak digunakan oleh aset aktif. Riwayat aset dan peminjaman tetap tersimpan.'
                     : 'Aset tidak akan muncul di daftar aktif. Riwayat peminjaman tetap tersimpan.'}
                 </p>
               </>

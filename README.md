@@ -1,10 +1,10 @@
-﻿# Office asset borrowing frontend
+# Office asset borrowing frontend
 
-React with JavaScript, Vite, React Router, plain CSS, Oxlint, and Prettier. The UI follows the supplied grayscale wireframe and connects to all 20 business endpoints plus the CSRF bootstrap endpoint.
+React with JavaScript, Vite, React Router, plain CSS, Oxlint, and Prettier. The UI implements the approved v9 wireframe with a blue sidebar, responsive navigation, split-screen authentication, and self-hosted IBM Plex Sans / Plus Jakarta Sans typography. All workflows use the Spring Boot API.
 
 ## Run locally
 
-Use Node.js 24 LTS and npm. Start the sibling Spring Boot backend on http://localhost:8080 using its README. Use existing accounts or provision demo accounts through the backend's demo profile; passwords are never bundled with the frontend.
+Use Node.js 24 LTS and npm. Start the sibling Spring Boot backend on http://localhost:8080 using its README. Register an employee account at /register, use an existing account, or provision demo accounts through the backend's demo profile; passwords are never bundled with the frontend.
 
 ```sh
 npm ci
@@ -17,7 +17,9 @@ The default API base is http://localhost:8080/api. To override it, copy .env.exa
 
 ## Features
 
+- Registration with password confirmation, validation, duplicate-username feedback, and return to login with the username prefilled.
 - Login, logout, session restoration, and role-based routing. Unauthenticated users go to /login; Admin and User accounts route to /admin and /user.
+- Admin overview: pending approvals, active loans, overdue counts, and upcoming returns, with direct decision/return actions. Counts include all approved pages and exclude future reservations from active loans.
 - Admin: category and asset create/edit/delete, search and filters, server pagination, request details/history, approve/reject with required notes, and return confirmation with optional notes.
 - User: asset search/category filters, paired date-range availability checks, borrowing submission, own request history, status filters, details, and pagination.
 - Loading, empty, validation, server conflict, and connection failure states. Abortable reads prevent old filter responses replacing newer results.
@@ -59,7 +61,7 @@ The runner starts the built JAR with local,demo (in-memory H2) on port 18086 and
 
 Override E2E_API_PORT / E2E_FRONTEND_PORT if needed. E2E_BROWSER_EXECUTABLE optionally selects an existing compatible Chromium executable. Logs and screenshots are ignored under .integration/. Playwright output is ignored under test-results/.
 
-The workflow covers login failures, session restoration, role routing, category/asset CRUD, duplicate and referenced-category errors, borrowing, conflicting approval/submission, rejection, return/history, pagination/search, soft-deletion history, mobile overflow, and rejected writes after session expiry. Unit tests run in CI; browser tests require the sibling backend and run explicitly.
+The workflows cover registration, duplicate usernames, password validation/confirmation, new-account login, admin overview navigation/counts, login failures, session restoration, role routing, category/asset CRUD, duplicate and referenced-category errors, borrowing, conflicting approval/submission, rejection, return/history, pagination/search, soft-deletion history, mobile overflow, and rejected writes after session expiry. Unit tests run in CI; browser tests require the sibling backend and run explicitly.
 
 ## Structure
 
@@ -70,7 +72,7 @@ src/
   components/   Shared UI, native modal, and operation forms
   hooks/        Abortable API reads and search debounce
   lib/          Business dates and status labels
-  pages/        Login and role-specific dashboard
+  pages/        Login/registration and role-specific dashboard
 tests/          Unit tests and real-API browser workflow
 scripts/        Disposable integration runner
 ```

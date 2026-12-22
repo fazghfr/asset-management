@@ -1,4 +1,4 @@
-﻿import { test, expect } from '@playwright/test'
+import { test, expect } from '@playwright/test'
 import { businessToday } from '../../src/lib/dates.js'
 
 test('real API workflows and session expiry', async ({ browser, baseURL }) => {
@@ -61,7 +61,7 @@ test('real API workflows and session expiry', async ({ browser, baseURL }) => {
     ).toBeTruthy()
     await admin.reload()
     await expect(
-      admin.getByRole('heading', { name: 'Dashboard Admin' }),
+      admin.getByRole('heading', { name: 'Dashboard', exact: true }),
     ).toBeVisible()
 
     await button(admin, 'Kelola Kategori').click()
@@ -143,13 +143,26 @@ test('real API workflows and session expiry', async ({ browser, baseURL }) => {
       await field(dialog(user), 'Keperluan').fill(purpose)
       await save(user, 'Ajukan')
       await expect(
-        user.getByRole('heading', { name: 'Pengajuan saya', exact: true }),
+        user.getByRole('heading', { name: 'Riwayat Pengajuan', exact: true }),
       ).toBeVisible()
     }
     await button(user.locator('tbody tr').first(), 'Detail').click()
     await expect(dialog(user).locator('.history li')).toHaveCount(1)
     await button(dialog(user), 'Tutup').click()
-    await button(admin, 'Pengajuan Peminjaman').click()
+    await button(admin, 'Dashboard').click()
+    await expect(admin.locator('.metric').first().locator('strong')).toHaveText(
+      '2',
+    )
+    await expect(
+      admin.locator('.dashboard-panels .panel').first().locator('tbody tr'),
+    ).toHaveCount(2)
+    await admin.screenshot({
+      path: '.integration/overview-desktop.png',
+      fullPage: true,
+    })
+    await button(admin, 'Lihat semua').click()
+    await expect(field(admin, 'Status')).toHaveValue('PENDING')
+    await field(admin, 'Status').selectOption('')
     await expect(admin.locator('tbody tr')).toHaveCount(2)
     await button(admin.locator('tbody tr').last(), 'Setujui').click()
     await expect(field(dialog(admin), 'Catatan admin')).toBeEnabled()
@@ -243,6 +256,7 @@ test('real API workflows and session expiry', async ({ browser, baseURL }) => {
         ),
       ).toBeTruthy()
     }
+    await button(admin, 'Menu navigasi').click()
     await field(admin, 'Cari').fill('')
     await expect(admin.locator('tbody tr')).toHaveCount(10)
     await admin.screenshot({
@@ -278,6 +292,7 @@ test('real API workflows and session expiry', async ({ browser, baseURL }) => {
     expect(
       finalCategories.some((item) => item.name === 'MUST NOT BE CREATED'),
     ).toBeFalsy()
+    await button(user, 'Menu navigasi').click()
     await button(user, 'Keluar').click()
     await expect(user).toHaveURL(/login$/)
     await user.goto('/user')

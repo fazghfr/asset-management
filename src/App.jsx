@@ -36,7 +36,21 @@ export default function App() {
         <Route
           path="/login"
           element={
-            account ? <Navigate to={homeFor(account)} replace /> : <LoginPage />
+            account ? (
+              <Navigate to={homeFor(account)} replace />
+            ) : (
+              <LoginPage key="login" />
+            )
+          }
+        />
+        <Route
+          path="/register"
+          element={
+            account ? (
+              <Navigate to={homeFor(account)} replace />
+            ) : (
+              <LoginPage key="register" register />
+            )
           }
         />
         <Route path="/admin" element={<RoleRoute role="ADMIN" />} />

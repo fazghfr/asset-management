@@ -1,4 +1,5 @@
 const messages = {
+  DUPLICATE_USERNAME: 'Username sudah terdaftar. Gunakan username lain.',
   UNAUTHENTICATED:
     'Sesi berakhir atau akun tidak valid. Silakan masuk kembali.',
   FORBIDDEN:
@@ -7,7 +8,7 @@ const messages = {
   DUPLICATE_ASSET_CODE:
     'Kode aset sudah digunakan, termasuk oleh aset yang dihapus.',
   CATEGORY_IN_USE:
-    'Kategori masih digunakan oleh aset dan tidak dapat dihapus.',
+    'Kategori masih digunakan oleh aset aktif. Hapus aset atau pindahkan ke kategori lain terlebih dahulu.',
   ASSET_DATE_CONFLICT:
     'Aset sudah dipesan pada periode tersebut. Pilih tanggal lain.',
   ASSET_OVERDUE: 'Aset belum dikembalikan dari peminjaman sebelumnya.',

@@ -1,9 +1,15 @@
-﻿# Frontend design
+# Frontend design
 
-Mode: Operate. Follow the supplied HTML wireframe.
+Mode: Operate. Visual authority: ../_docs/fe/asset-borrowing-wireframes-v9.html.
 
-Use Arial/Helvetica, a light gray page, white panels, neutral gray borders, dark primary buttons, and grayscale status badges. Keep the 1200px content container, 420px login panel, top account header, underlined section navigation, and dense tables. Preserve Indonesian labels.
+Use the approved Solid Blue palette (#08759D primary/sidebar, #075D80 hover), white workspaces and panels, light borders (#DFE6EA), and semantic status tints with small line icons. Use self-hosted IBM Plex Sans for interface text and Plus Jakarta Sans for headings, brands, and metric numbers. Fonts are installed through Fontsource and bundled by Vite.
 
-Use shared brand, field, status, and table components. Table overflow stays inside the panel; filters wrap on small screens. Native controls retain visible keyboard focus and explicit labels. Use native modal dialogs for the wireframe's create/edit, borrowing, decision, return, and detail flows.
+Desktop navigation uses a fixed-width 244px sticky sidebar with role-specific navigation and account/logout controls at the bottom. The working area has a fluid container up to 1440px. Below 760px, a mobile brand/menu header reveals the navigation on demand. Tables overflow inside their panels; filters wrap. Sidebar hover uses the approved local glass highlight, with reduced-motion support.
 
-Loading, empty, error, success, and pending submission states use the existing neutral palette. Disable writes while a submission is pending. The API provides account identity, permissions, data, availability, and status history. No preview navigation or simulated records are shipped.
+Authentication uses the approved 40/60 split layout: blue brand panel with the wireframe's copy and a restrained white form. Below 620px, show the mobile brand and a single form panel. Login and registration share fields, password visibility controls, feedback, and navigation. Registration requires confirmation and enforces the backend's password limits; it returns to login after account creation.
+
+The admin overview contains three metrics, pending approvals, and the return schedule sorted by due date. All counts and records come from the API. Approved records are read across every page so totals are complete; future reservations are excluded from current loans. Writes refresh the overview. Until the server exposes an aggregate endpoint, this read cost grows with the number of approved requests.
+
+Reuse accessible native modal dialogs for asset/category editing, borrowing, decisions, returns, and request history. Preserve Indonesian labels, visible keyboard focus, loading/empty/error/success states, duplicate-submit protection, and Asia/Jakarta business dates. API roles and session state control access. Preview selectors and sample data are not part of the application.
+
+The employee asset catalog groups search and category filters above a lightly tinted optional borrowing-period form. The primary action applies the dates explicitly; edited dates show an unapplied-state message, and the results heading always identifies the applied period or today's date. Asset names lead, with codes underneath. Empty search results offer a filter reset; an empty catalog explains that admin-added assets will appear here. Pagination appears only for multiple pages. On narrow screens, table rows stack into labeled asset entries with full-width request buttons and 44px controls.

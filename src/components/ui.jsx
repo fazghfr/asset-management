@@ -1,10 +1,29 @@
+import { Icon } from './Icon'
 import { errorMessage } from '../api/errors'
 
 import { statusLabels } from '../lib/status'
 
 export function StatusBadge({ status }) {
   return (
-    <span className={'status status-' + String(status).toLowerCase()}>
+    <span
+      data-status={statusLabels[status] ?? status}
+      className={'status status-' + String(status).toLowerCase()}
+    >
+      <Icon
+        name={
+          {
+            AVAILABLE: 'check',
+            PENDING: 'clock',
+            APPROVED: 'check',
+            REJECTED: 'cross',
+            RETURNED: 'check',
+            UNAVAILABLE: 'unavailable',
+            OVERDUE: 'clock',
+            CONFLICT: 'cross',
+            RESERVED: 'calendar',
+          }[status] || 'assets'
+        }
+      />
       {statusLabels[status] ?? status}
     </span>
   )
@@ -57,7 +76,12 @@ export function DataTable({
   loading,
   pagination,
   onPage,
+  totalCount,
+  emptyMessage = 'Tidak ada data yang sesuai.',
+  emptyState,
+  compactPagination = false,
 }) {
+  if (!loading && !count && emptyState) return emptyState
   return (
     <>
       <div
@@ -89,7 +113,7 @@ export function DataTable({
             ) : (
               <tr>
                 <td colSpan={headers.length} className="empty">
-                  Tidak ada data yang sesuai.
+                  {emptyMessage}
                 </td>
               </tr>
             )}
@@ -103,10 +127,10 @@ export function DataTable({
             : 'Menampilkan ' +
               count +
               ' dari ' +
-              (pagination?.totalElements ?? count) +
+              (pagination?.totalElements ?? totalCount ?? count) +
               ' data'}
         </span>
-        {pagination && (
+        {pagination && (!compactPagination || pagination.totalPages > 1) && (
           <div className="pagination">
             <Button
               className="small"
