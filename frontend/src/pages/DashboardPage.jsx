@@ -163,6 +163,7 @@ export function DashboardPage() {
       <Button
         className="small"
         primary={primary}
+        disabled={type === 'borrow' && item.borrowingAvailable === false}
         onClick={() => open(type, item)}
       >
         {label}
@@ -480,7 +481,16 @@ export function DashboardPage() {
                           </td>
                         )}
                         <td data-label="Ketersediaan">
-                          <StatusBadge status={item.borrowingStatus} />
+                          <StatusBadge
+                            status={
+                              isCatalog &&
+                              ['BORROWED', 'OVERDUE'].includes(
+                                item.borrowingStatus,
+                              )
+                                ? 'UNAVAILABLE'
+                                : item.borrowingStatus
+                            }
+                          />
                         </td>
                         <td
                           className={

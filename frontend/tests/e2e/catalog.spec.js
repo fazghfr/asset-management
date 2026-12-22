@@ -7,6 +7,7 @@ test('employee catalog explains empty results, applies dates explicitly, and pre
   const today = businessToday()
   let empty = false
   let fail = false
+  let borrowingStatus = 'AVAILABLE'
   const queries = []
   await page.route(
     /\/api\/(auth|assets|categories)(\/|$|\?)/,
@@ -50,7 +51,8 @@ test('employee catalog explains empty results, applies dates explicitly, and pre
                   name: 'Laptop operasional',
                   category: { id: 1, name: 'Elektronik' },
                   availabilityStatus: 'AVAILABLE',
-                  borrowingStatus: 'AVAILABLE',
+                  borrowingStatus,
+                  borrowingAvailable: borrowingStatus === 'AVAILABLE',
                 },
               ]
         return route.fulfill({
@@ -139,6 +141,19 @@ test('employee catalog explains empty results, applies dates explicitly, and pre
         fullPage: true,
       })
   }
+  for (const status of ['BORROWED', 'OVERDUE']) {
+    borrowingStatus = status
+    await page.getByRole('button', { name: 'Muat ulang', exact: true }).click()
+    await expect(page.locator('tbody tr')).toContainText('Tidak tersedia')
+    await expect(
+      page.getByRole('button', { name: 'Ajukan', exact: true }),
+    ).toBeDisabled()
+  }
+  borrowingStatus = 'AVAILABLE'
+  await page.getByRole('button', { name: 'Muat ulang', exact: true }).click()
+  await expect(
+    page.getByRole('button', { name: 'Ajukan', exact: true }),
+  ).toBeEnabled()
   empty = true
   await page.getByRole('button', { name: 'Muat ulang', exact: true }).click()
   await expect(

@@ -162,6 +162,10 @@ test('real API workflows and session expiry', async ({ browser, baseURL }) => {
       path: '.integration/overview-desktop.png',
       fullPage: true,
     })
+    // Leave a form open while another session approves the loan.
+    await button(user, 'Daftar Aset').click()
+    await button(row(user, 'E2E001'), 'Ajukan').click()
+    await field(dialog(user), 'Keperluan').fill('E2E stale catalog')
     await button(admin, 'Lihat semua').click()
     await expect(field(admin, 'Status')).toHaveValue('PENDING')
     await field(admin, 'Status').selectOption('')
@@ -175,7 +179,7 @@ test('real API workflows and session expiry', async ({ browser, baseURL }) => {
     await field(dialog(admin), 'Catatan admin').fill('E2E conflict')
     await button(dialog(admin), 'Setujui').click()
     await expect(dialog(admin).getByRole('alert')).toContainText(
-      'sudah dipesan',
+      'masih dipinjam dan belum dikembalikan',
     )
     await button(dialog(admin), 'Batal').click()
     await button(row(admin, 'Menunggu'), 'Tolak').click()
@@ -183,17 +187,28 @@ test('real API workflows and session expiry', async ({ browser, baseURL }) => {
     await field(dialog(admin), 'Catatan admin').fill('E2E rejected')
     await save(admin, 'Tolak')
 
-    await button(user, 'Daftar Aset').click()
-    await button(user, 'Muat ulang').click()
-    await expect(row(user, 'E2E001')).toContainText('Bentrok')
-    await button(row(user, 'E2E001'), 'Ajukan').click()
-    await field(dialog(user), 'Keperluan').fill('E2E conflict')
     await button(dialog(user), 'Ajukan').click()
-    await expect(dialog(user).getByRole('alert')).toContainText('sudah dipesan')
+    await expect(dialog(user).getByRole('alert')).toContainText(
+      'masih dipinjam dan belum dikembalikan',
+    )
     await button(dialog(user), 'Batal').click()
+    await button(user, 'Muat ulang').click()
+    await expect(row(user, 'E2E001')).toContainText('Tidak tersedia')
+    await expect(button(row(user, 'E2E001'), 'Ajukan')).toBeDisabled()
+    const futureDate = new Date(today + 'T00:00:00Z')
+    futureDate.setUTCDate(futureDate.getUTCDate() + 30)
+    const futureDay = futureDate.toISOString().slice(0, 10)
+    await field(user, 'Tanggal pinjam').fill(futureDay)
+    await field(user, 'Tanggal kembali').fill(futureDay)
+    await button(user, 'Cek ketersediaan').click()
+    await expect(row(user, 'E2E001')).toContainText('Tidak tersedia')
+    await expect(button(row(user, 'E2E001'), 'Ajukan')).toBeDisabled()
     await button(row(admin, 'Disetujui'), 'Kembalikan').click()
     await expect(field(dialog(admin), 'Catatan admin (opsional)')).toBeEnabled()
     await save(admin, 'Konfirmasi')
+    await button(user, 'Muat ulang').click()
+    await expect(row(user, 'E2E001')).toContainText('Tersedia')
+    await expect(button(row(user, 'E2E001'), 'Ajukan')).toBeEnabled()
     await button(row(admin, 'Dikembalikan'), 'Detail').click()
     await expect(dialog(admin).locator('.history li')).toHaveCount(3)
     await expect(dialog(admin)).toContainText('E2E approved')

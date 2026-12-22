@@ -26,7 +26,7 @@ The default API base is http://localhost:8080/api. To override it, copy .env.exa
 - Loading, empty, validation, server conflict, and connection failure states. Abortable reads prevent old filter responses replacing newer results.
 - Accessible native dialogs with keyboard focus containment, Escape dismissal, focus restoration, and duplicate-submit protection. Tables scroll inside their panels on smaller screens.
 
-Availability and lifecycle rules remain authoritative on the backend. A currently borrowed asset can still open a borrowing form so an employee can select a different period. The server decides eligibility for the chosen dates.
+Availability and lifecycle rules remain authoritative on the backend. Started loans block all new submissions and approvals until an Admin confirms return, including requests for dates after the planned due date. The employee catalog keeps borrowed and overdue assets visible as "Tidak tersedia" and disables Ajukan when `borrowingAvailable` is false. Future reservations still use date overlap checks. A stale open form receives the server's 409 error (`ASSET_NOT_RETURNED` or `ASSET_OVERDUE`); the UI never bypasses that validation.
 
 ## Session and CSRF behavior
 

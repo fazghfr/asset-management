@@ -12,6 +12,7 @@ const messages = {
   ASSET_DATE_CONFLICT:
     'Aset sudah dipesan pada periode tersebut. Pilih tanggal lain.',
   ASSET_OVERDUE: 'Aset belum dikembalikan dari peminjaman sebelumnya.',
+  ASSET_NOT_RETURNED: 'Aset masih dipinjam dan belum dikembalikan.',
   ASSET_UNAVAILABLE: 'Aset tidak tersedia untuk dipinjam.',
   ASSET_HAS_ACTIVE_REQUISITIONS:
     'Aset memiliki pengajuan aktif. Selesaikan pengajuan sebelum menghapus atau menonaktifkan aset.',
