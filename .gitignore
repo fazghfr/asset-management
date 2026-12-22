@@ -4,6 +4,7 @@ target/
 !**/src/main/**/target/
 !**/src/test/**/target/
 *.class
+__pycache__/
 *.war
 *.ear
 .spring-boot-devtools.properties

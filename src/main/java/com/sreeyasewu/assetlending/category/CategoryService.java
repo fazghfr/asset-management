@@ -18,8 +18,9 @@ public class CategoryService {
         this.assets = assets;
     }
     public List<CategoryView> list(String search) {
-        return categories.findByNameContainingIgnoreCaseOrderByNameAscIdAsc(search == null ? "" : search.strip())
-            .stream().map(this::view).toList();
+        String literal = search == null ? "" : search.strip().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
+        return categories.listWithCounts(literal).stream()
+            .map(c -> new CategoryView(c.getId(), c.getName(), c.getActiveAssetCount())).toList();
     }
     @Transactional
     public CategoryView create(String name) {

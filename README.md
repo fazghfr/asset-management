@@ -4,6 +4,43 @@ Spring Boot 4.0.11, Java 25, Maven, MySQL 8.4. Phases 0–4 provide the six-tabl
 
 Domain/schema decisions: [Phase 0 decision log](../_docs/be/phase-0-decisions.md). API shapes: [contract v1.1](../_docs/fe/asset-borrowing-api-contracts.md).
 
+Phase 5 handoff: [endpoint audit and acceptance record](../_docs/be/phase-5-acceptance-record.md). Browser integration remains unverified: the supplied HTML is a simulated wireframe.
+
+Final phase 5 verification (2026-12-22): default `mvnw.cmd verify` passed 57 executed tests, 46 MySQL skips; MySQL-enabled verification passed all 103 tests with zero failures/errors/skips and built the executable JAR. MySQL 8.4.3 test schema: `asset_lending_phase5_verify_20261222`. `python scripts/local_acceptance.py` passed all twenty endpoints and fresh migration/restart assertions using separate schema `asset_lending_phase5_http_final_20261222`, profile `mysql,demo`, port 18085. Logs: `target/phase5-h2-verify.log`, `target/phase5-mysql-verify.log`, `target/phase5-http-acceptance.log`, `target/phase5-http-start.log`, `target/phase5-http-restart.log`. The runner stopped its processes; normal application data was not modified.
+
+## Phase 5 acceptance
+
+Run these layers sequentially from `backend`, with Java 25 configured. Python 3.9+ is required only for the standard-library HTTP scripts (no pip packages). Use your local MySQL credentials through `DB_USERNAME` / `DB_PASSWORD`; commands below use the README's local root default.
+
+```powershell
+# Fast layer. Disable the opt-in flag if inherited from an earlier terminal run.
+Remove-Item Env:PHASE0_MYSQL_TEST -ErrorAction SilentlyContinue
+.\mvnw.cmd verify
+if ($LASTEXITCODE -ne 0) { throw 'Verification failed' }
+
+# Disposable test database only: feature tests delete their fixtures.
+mysql -u root -p -e "CREATE DATABASE asset_lending_acceptance_test CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_as_cs;"
+$env:PHASE0_MYSQL_TEST = 'true'
+$env:PHASE0_TEST_DB_URL = 'jdbc:mysql://127.0.0.1:3306/asset_lending_acceptance_test'
+.\mvnw.cmd verify
+if ($LASTEXITCODE -ne 0) { throw 'MySQL verification failed' }
+
+# Separate initially empty database for real HTTP and restart checks.
+mysql -u root -p -e "CREATE DATABASE asset_lending_acceptance_http CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_as_cs;"
+$env:DB_URL = 'jdbc:mysql://127.0.0.1:3306/asset_lending_acceptance_http'
+# Supply DEMO_ADMIN_PASSWORD / DEMO_USER_PASSWORD as described in Demo accounts.
+python scripts/local_acceptance.py
+if ($LASTEXITCODE -ne 0) { throw 'HTTP acceptance failed' }
+```
+
+The runner starts the built JAR with `mysql,demo` on port 18085 (override `SERVER_PORT`), waits for health, runs every business endpoint, restarts its process and checks retained accounts/history/soft deletion and invalidated sessions. It stops its own child process even on failure. Internal HTTP calls consistently use 127.0.0.1; Origin remains localhost:5173. Keep the build and runner sequential on Windows because the running JVM holds the JAR open.
+
+If demo passwords are absent, this runner generates temporary passwords for a **fresh database only**. For repeat runs on the same schema, supply the original account passwords through the environment: provisioning never overwrites existing accounts. The walkthrough is rerunnable with known credentials; it retains uniquely named soft-deleted assets and their histories. It does not clean or drop the schema. Startup/restart logs are `target/phase5-http-start.log` and `target/phase5-http-restart.log`.
+
+To test an already running disposable instance, set the demo passwords and run `python scripts/acceptance.py`. Override `ACCEPTANCE_BASE_URL` if needed; default is http://localhost:8080. It uses separate cookie jars, obtains real masked CSRF tokens, logs in with environment credentials, and refreshes tokens after login. It checks session rotation/restoration/logout, all 20 endpoints, errors, history, pagination totals, identity injection, empty 204 bodies and credentialed CORS headers. It prints fixture names, never credentials/tokens.
+
+The Login page maps to login/me; Admin inventory/categories/requests map to their respective endpoints; User browsing/submission/history map to assets/requisitions/me. Both dashboards use logout/me. Use the fetch flow below to connect those pages. No frontend build is present, so actual browser rendering, cookie enforcement and navigation are not claimed as tested.
+
 ## Local startup
 
 Start Laragon MySQL, then create an empty database:
@@ -78,7 +115,7 @@ On page reload, bootstrap CSRF and call `/auth/me` to restore account context. S
 
 The session cookie is `JSESSIONID`, host-only, path `/`, HttpOnly, SameSite=Lax, and uses cookie-only tracking (no session IDs in URLs). Local HTTP defaults to Secure=false. For HTTPS set `SESSION_COOKIE_SECURE=true`, configure exact HTTPS frontend origins, and use the same site for frontend/backend so SameSite=Lax permits credentialed requests. TLS termination/forwarded-header trust must be configured for your deployment. Cross-site embedding is outside this setup. Logout invalidates the server session and expires the cookie with the same attributes. Sessions are stored in this JVM and do not survive restarts or span replicas.
 
-Both roles can read categories. `/api/admin/**` requires ADMIN; asset browsing and owned requisition routes require USER. `/auth/me` and `/auth/logout` require authentication. Unknown routes are denied by default. Public routes are CSRF bootstrap, login (still CSRF-protected), and GET `/actuator/health`; unfinished business controllers are not provided by phase 1.
+Both roles can read categories. `/api/admin/**` requires ADMIN; asset browsing and owned requisition routes require USER. `/auth/me` and `/auth/logout` require authentication. Unknown routes are denied by default. Public routes are CSRF bootstrap, login (still CSRF-protected), and GET `/actuator/health`.
 
 ## Categories and Admin inventory
 

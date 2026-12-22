@@ -27,7 +27,9 @@ public class AssetViewService {
     }
     public Map<Long, AssetView> views(List<Asset> assets, DateRange interval) {
         if (assets.isEmpty()) return Map.of();
-        var loans = history.availabilityHistory(assets.stream().map(Asset::getId).toList()).stream()
+        var today = time.today();
+        var loans = history.availabilityHistory(assets.stream().map(Asset::getId).toList(),
+            today.atStartOfDay(clock.getZone()).toInstant(), today.plusDays(1).atStartOfDay(clock.getZone()).toInstant()).stream()
             .collect(Collectors.groupingBy(h -> h.getRequisition().getAsset().getId(), Collectors.mapping(h -> {
                 var r = h.getRequisition();
                 return new AvailabilityPolicy.Loan(r.getId(), h.getStatus(), r.getBorrowDate(), r.getReturnDueDate(), r.getReturnedAt());
