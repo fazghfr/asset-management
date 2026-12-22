@@ -1,0 +1,62 @@
+### Maven / Spring Boot ###
+HELP.md
+target/
+!**/src/main/**/target/
+!**/src/test/**/target/
+*.class
+*.war
+*.ear
+.spring-boot-devtools.properties
+
+### Logs and local data ###
+*.log
+logs/
+*.hprof
+*.jfr
+*.mv.db
+*.trace.db
+
+### Local environment ###
+.env
+.env.*
+!.env.example
+!.env.*.example
+
+### Generated upgrade records ###
+/.github/modernize/
+
+### STS ###
+.apt_generated
+.classpath
+.factorypath
+.project
+.settings
+.springBeans
+.sts4-cache
+
+### IntelliJ IDEA ###
+.idea
+*.iws
+*.iml
+*.ipr
+
+### NetBeans ###
+/nbproject/private/
+/nbbuild/
+/dist/
+/nbdist/
+/.nb-gradle/
+build/
+!**/src/main/**/build/
+!**/src/test/**/build/
+
+### VS Code ###
+.vscode/
+
+### OS and editor temporary files ###
+.DS_Store
+Thumbs.db
+Desktop.ini
+*.swp
+*.swo
+*~
