@@ -1,72 +1,117 @@
-# Spring Boot backend setup
+# Office asset lending backend
 
-This is a runnable starter for the office asset lending assignment. The assignment's login, roles, assets, borrowing rules, and business endpoints still need to be implemented.
+Spring Boot 4.0.11, Java 25, Maven, MySQL 8.4. Phases 0 and 1 provide the six-table domain, migrations, repositories, availability policy, shared HTTP infrastructure, demo provisioning, and database-backed session authentication. The three authentication endpoints are implemented; the other 17 business endpoints belong to phases 2–4.
 
-## Installed tools
+Domain/schema decisions: [Phase 0 decision log](../_docs/be/phase-0-decisions.md). API shapes: [contract v1.1](../_docs/fe/asset-borrowing-api-contracts.md).
 
-- Microsoft Build of OpenJDK 25.0.2 LTS: `C:\Users\fauza\AppData\Local\Programs\JavaTools\jdk-25.0.2`
-- Apache Maven 3.9.16: `C:\Users\fauza\AppData\Local\Programs\JavaTools\apache-maven-3.9.16`
-- Spring Boot 4.0.11: declared in `pom.xml`; downloaded dependencies are cached in `C:\Users\fauza\.m2\repository`.
-- MySQL 8.4.3 was already installed: `C:\laragon\bin\mysql\mysql-8.4.3-winx64`.
+## Local startup
 
-`JAVA_HOME`, `MAVEN_HOME`, and the user `PATH` are configured. Restart your IDE and open a new terminal to pick up these settings. Spring Boot is a project dependency, so there is no separate Spring Boot executable to install. An embedded Tomcat server is included.
-
-## Run locally
-
-From PowerShell:
+Start Laragon MySQL, then create an empty database:
 
 ```powershell
-cd C:\Users\fauza\Desktop\Playground\sreeya-sewu\backend
-java -version
-mvn -version
+mysql -u root -p -e "CREATE DATABASE asset_lending CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_as_cs;"
+cd backend
+$env:DB_USERNAME = 'root'
+$env:DB_PASSWORD = 'your-local-password'
 .\mvnw.cmd spring-boot:run
 ```
 
-The Maven wrapper (`mvnw.cmd`) uses the project's pinned Maven version and downloads it on its first run. You can also use the installed Maven with `mvn spring-boot:run`.
+The default profile is `mysql`, URL `jdbc:mysql://127.0.0.1:3306/asset_lending`, username root, password empty unless configured. Override `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`, and `SERVER_PORT` with environment variables. Listen address defaults to 127.0.0.1:8080; health is at <http://localhost:8080/actuator/health>.
 
-Check <http://localhost:8080/actuator/health>; it should return `{"status":"UP"}`. Stop the server with Ctrl+C. The default `mysql` profile connects to your Laragon MySQL database; start MySQL before running the application (see below). Tests use the `local` profile with an in-memory H2 database, whose contents disappear when the application stops. To run without MySQL temporarily, use `.\mvnw.cmd spring-boot:run '-Dspring-boot.run.profiles=local'`.
+Flyway creates the schema and reference roles before Hibernate validates mappings. There is no automatic schema update or automatic baseline of existing databases. For an existing populated database, inspect and reconcile its schema before adopting migrations; do not reset it or enable automatic baselining to hide mismatches. MySQL-only V3 fixes comparison collation. Both profiles use READ COMMITTED; MySQL row-lock waits are bounded to five seconds.
 
-Spring Security protects application routes by default. Until you implement authentication, the temporary username is `user` and the generated password appears in the startup log. The health endpoint is public. A login page or a 401 response at other URLs is expected; no business endpoints have been created yet.
-
-## Run with your existing MySQL
-
-1. Start MySQL in Laragon. Its configured port is 3306.
-   During setup, the existing MySQL server was started and the `asset_lending` database was created. The current local root account was verified with an empty password. No existing password was changed.
-2. Create a database using DBeaver or the MySQL client:
+To run with ephemeral H2, with the same structural migrations and Hibernate validation:
 
 ```powershell
-mysql -u root -p -e "CREATE DATABASE IF NOT EXISTS asset_lending CHARACTER SET utf8mb4;"
+.\mvnw.cmd spring-boot:run '-Dspring-boot.run.profiles=local'
 ```
 
-3. Set the connection credentials and select the `mysql` profile:
+H2 uses MySQL mode and loses its data when the JVM exits. MySQL remains authoritative for collation and locking semantics.
+
+## Demo accounts
+
+Select `demo` explicitly alongside a database profile. Supply passwords through your shell/environment (do not commit them):
 
 ```powershell
-$env:DB_USERNAME = 'root'
-$env:DB_PASSWORD = 'your-local-mysql-password'
-.\mvnw.cmd spring-boot:run '-Dspring-boot.run.profiles=mysql'
+# Set DEMO_ADMIN_PASSWORD and DEMO_USER_PASSWORD in your environment first.
+.\mvnw.cmd spring-boot:run '-Dspring-boot.run.profiles=mysql,demo'
 ```
 
-If your Laragon root account has an empty password, set `$env:DB_PASSWORD = ''` (or leave it unset). You can override the full JDBC connection URL through `DB_URL`. Passwords belong in environment variables, not committed source files. The server started during setup is a normal background process, not a new Windows service; start it through Laragon after rebooting.
+This creates `admin` / ADMIN and `user` / USER when absent, with BCrypt strength 12. Existing accounts are never overwritten. Passwords require 12 or more characters and at most 72 UTF-8 bytes. Missing passwords fail demo startup; the runner never logs them. Demo provisioning is disabled by default. Only required role records are seeded by migrations; there is no registration/account API.
 
-## Build and test
+These database accounts authenticate through `POST /api/auth/login`. There is no generated starter account or password. Without demo provisioning, supply accounts through your existing trusted provisioning process; no public registration route exists.
+
+## Browser authentication
+
+Use `http://localhost:5173` for the frontend and `http://localhost:8080` for API requests. Do not mix `localhost` and `127.0.0.1`: cookies are scoped by hostname. Credentialed CORS permits exactly `http://localhost:5173` by default. Override `FRONTEND_ORIGINS` with a comma-separated list of exact origins when needed; use no wildcard. Preflight permits GET/POST/PUT/DELETE/OPTIONS and Content-Type/X-CSRF-TOKEN headers.
+
+`GET /api/auth/csrf` is public infrastructure and returns `{"message":"Success","data":{"headerName":"X-CSRF-TOKEN","token":"..."}}`. It establishes a server session. The token uses Spring's default XOR masking and must be sent exactly as returned; it has no separate JavaScript-readable cookie. Responses use Spring Security's no-store cache policy. Keep the token in memory, and include credentials on every fetch:
+
+```javascript
+const base = 'http://localhost:8080/api';
+let csrf;
+async function refreshCsrf() {
+  const response = await fetch(`${base}/auth/csrf`, { credentials: 'include' });
+  if (!response.ok) throw new Error('CSRF bootstrap failed');
+  csrf = (await response.json()).data;
+}
+await refreshCsrf();
+const login = await fetch(`${base}/auth/login`, {
+  method: 'POST', credentials: 'include',
+  headers: { 'Content-Type': 'application/json', [csrf.headerName]: csrf.token },
+  body: JSON.stringify({ username, password })
+});
+if (!login.ok) throw new Error('Login failed');
+const account = (await login.json()).data; // id, username, role only
+await refreshCsrf(); // successful login rotates session ID and invalidates old token
+const me = await fetch(`${base}/auth/me`, { credentials: 'include' });
+// Send [csrf.headerName]: csrf.token with every POST/PUT/DELETE.
+const logout = await fetch(`${base}/auth/logout`, {
+  method: 'POST', credentials: 'include',
+  headers: { [csrf.headerName]: csrf.token }
+});
+if (logout.status !== 204) throw new Error('Logout failed');
+await refreshCsrf(); // new anonymous session/token before a later login
+```
+
+On page reload, bootstrap CSRF and call `/auth/me` to restore account context. Sessions expire after 30 minutes of inactivity. A protected read after expiry returns 401 `UNAUTHENTICATED`; an unsafe request with a stale/missing token returns 403 `FORBIDDEN` before authentication. Restore the login screen and bootstrap a fresh token. Do not automatically replay a business mutation. Wrong-role requests also return 403; refreshing a token does not change role permissions. Valid-token invalid credentials return a generic 401; malformed/blank credentials return 400. Usernames are stripped and case/accent-sensitive; passwords are preserved exactly and limited to 72 UTF-8 bytes.
+
+The session cookie is `JSESSIONID`, host-only, path `/`, HttpOnly, SameSite=Lax, and uses cookie-only tracking (no session IDs in URLs). Local HTTP defaults to Secure=false. For HTTPS set `SESSION_COOKIE_SECURE=true`, configure exact HTTPS frontend origins, and use the same site for frontend/backend so SameSite=Lax permits credentialed requests. TLS termination/forwarded-header trust must be configured for your deployment. Cross-site embedding is outside this setup. Logout invalidates the server session and expires the cookie with the same attributes. Sessions are stored in this JVM and do not survive restarts or span replicas.
+
+Both roles can read categories. `/api/admin/**` requires ADMIN; asset browsing and owned requisition routes require USER. `/auth/me` and `/auth/logout` require authentication. Unknown routes are denied by default. Public routes are CSRF bootstrap, login (still CSRF-protected), and GET `/actuator/health`; unfinished business controllers are not provided by phase 1.
+
+## Verification
 
 ```powershell
-.\mvnw.cmd test
-.\mvnw.cmd clean package
+.\mvnw.cmd verify
+```
+
+This runs H2 persistence, domain/availability, HTTP/error, BCrypt provisioning, and session/CSRF/role/CORS tests, including a real HTTP cookie lifecycle. Future business routes use test-only handlers to verify the security matrix. MySQL tests are skipped unless explicitly enabled. They use a separate empty test database, never the application database:
+
+```powershell
+mysql -u root -p -e "CREATE DATABASE asset_lending_phase0_test CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_as_cs;"
+$env:PHASE0_MYSQL_TEST = 'true'
+$env:PHASE0_TEST_DB_URL = 'jdbc:mysql://127.0.0.1:3306/asset_lending_phase0_test'
+# DB_USERNAME / DB_PASSWORD also apply to this connection.
+.\mvnw.cmd verify
+```
+
+The tests migrate and validate that schema, then exercise latest-status tie-breaks, owner filtering, soft deletion, restricted foreign keys, retained code uniqueness, date CHECKs, case-sensitive identity and UTC timestamps. Test mutations roll back; the dedicated database and Flyway tables remain for reuse. Lifecycle concurrency tests belong to phases 4/5.
+
+Build output is `target/asset-lending-0.0.1-SNAPSHOT.jar`:
+
+```powershell
 java -jar .\target\asset-lending-0.0.1-SNAPSHOT.jar
 ```
 
-To run the packaged app with MySQL, set the database variables above and use `java -jar .\target\asset-lending-0.0.1-SNAPSHOT.jar --spring.profiles.active=mysql`.
+Installed tool locations on this machine:
 
-## Where to work
+- JDK: `C:\Users\fauza\AppData\Local\Programs\JavaTools\jdk-25.0.2`
+- Maven: `C:\Users\fauza\AppData\Local\Programs\JavaTools\apache-maven-3.9.16`
+- MySQL: `C:\laragon\bin\mysql\mysql-8.4.3-winx64`
 
-- `pom.xml`: dependency and build configuration. Maven downloads declared dependencies automatically.
-- `src/main/java/com/sreeyasewu/assetlending`: Java application code.
-- `src/main/resources/application*.properties`: shared and database-specific settings.
-- `src/test/java`: tests.
+If the terminal has not inherited the configured Java PATH, set `$env:JAVA_HOME` to the JDK directory before using the wrapper. Add its `bin` directory to PATH for direct `java` commands.
 
-Included dependencies: Spring Web MVC, Spring Data JPA/Hibernate, Spring Security, Jakarta Bean Validation, MySQL Connector/J, H2, Actuator, and Spring Boot testing support.
+Verification on 2026-12-22: `mvnw.cmd verify` passed all 24 tests with MySQL enabled (six MySQL persistence tests), with zero failures/errors/skips, and built the executable JAR.
 
-Setup verification passed: `mvnw.cmd verify` (one context test, no failures), executable JAR startup using the default MySQL profile, a successful MySQL connection, and an HTTP health response with `status: UP`. The verification app was stopped afterward; MySQL was left running.
-
-Reference: [Spring Boot requirements](https://docs.spring.io/spring-boot/4.0/system-requirements.html), [Maven installation](https://maven.apache.org/install.html).
+Phase 1 verification on 2026-12-22: `mvnw.cmd verify` passed 26 tests with six MySQL checks skipped; MySQL-enabled verification then passed all 32 tests with zero failures/errors/skips, including eight new authentication/security tests. MySQL checks reused `asset_lending_phase0_verify_20261222`. Authentication is tested with H2-backed accounts, MockMvc role probes and an embedded-server HTTP cookie lifecycle. Logs are generated at `target/phase1-verify.log` and `target/phase1-mysql-verify.log`.
