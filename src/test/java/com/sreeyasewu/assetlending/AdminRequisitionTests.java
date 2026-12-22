@@ -106,9 +106,11 @@ class AdminRequisitionTests {
             .andExpect(jsonPath("$.data.statusHistory[2].changedBy.id").value(admin))
             .andExpect(jsonPath("$.data.statusHistory[2].notes").isEmpty());
         assertThat(assets.findById(asset).orElseThrow().getAvailabilityStatus()).isEqualTo(AvailabilityStatus.AVAILABLE);
-        asAdmin(get("/api/admin/assets")).andExpect(jsonPath("$.data[0].borrowingStatus").value("BORROWED"));
+        asAdmin(get("/api/admin/assets")).andExpect(jsonPath("$.data[0].borrowingStatus").value("AVAILABLE"))
+            .andExpect(jsonPath("$.data[0].borrowingAvailable").value(true));
         long sameDay = loan(other, 0, 0, RequisitionStatus.PENDING);
-        action(sameDay, "approve", notes("ok")).andExpect(status().isConflict()).andExpect(jsonPath("$.errorCode").value("ASSET_DATE_CONFLICT"));
+        action(sameDay, "approve", notes("ok")).andExpect(status().isOk());
+        asAdmin(get("/api/admin/assets")).andExpect(jsonPath("$.data[0].borrowingStatus").value("BORROWED"));
         long tomorrow = loan(other, 1, 1, RequisitionStatus.PENDING);
         action(tomorrow, "approve", notes("ok")).andExpect(status().isOk());
     }

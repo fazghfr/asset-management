@@ -99,20 +99,35 @@ class InventoryTests {
 
     @Test void deletedAssetKeepsCategoryReferenceAndCodeButLeavesActiveCount() throws Exception {
         long id = create("LPT001");
+        loan(id, -1, 0, RequisitionStatus.APPROVED, RequisitionStatus.RETURNED);
         admin(get("/api/categories")).andExpect(jsonPath("$.data[0].activeAssetCount").value(1));
         admin(delete("/api/admin/categories/{id}", categoryId)).andExpect(status().isConflict()).andExpect(jsonPath("$.errorCode").value("CATEGORY_IN_USE"));
         admin(delete("/api/admin/assets/{id}", id)).andExpect(status().isNoContent()).andExpect(content().string(""));
         admin(get("/api/admin/assets")).andExpect(jsonPath("$.data").isEmpty());
         admin(get("/api/categories")).andExpect(jsonPath("$.data[0].activeAssetCount").value(0));
-        admin(delete("/api/admin/categories/{id}", categoryId)).andExpect(status().isConflict()).andExpect(jsonPath("$.errorCode").value("CATEGORY_IN_USE"));
         write(post("/api/admin/assets"), body("LPT001", "AVAILABLE")).andExpect(status().isConflict()).andExpect(jsonPath("$.errorCode").value("DUPLICATE_ASSET_CODE"));
         write(put("/api/admin/assets/{id}", id), body("LPT002", "AVAILABLE")).andExpect(status().isNotFound());
         admin(delete("/api/admin/assets/{id}", id)).andExpect(status().isNotFound());
+        admin(delete("/api/admin/categories/{id}", categoryId)).andExpect(status().isNoContent());
+        admin(get("/api/categories")).andExpect(jsonPath("$.data").isEmpty());
+        admin(delete("/api/admin/categories/{id}", categoryId)).andExpect(status().isNotFound());
+        write(put("/api/admin/categories/{id}", categoryId), Map.of("name", "Renamed")).andExpect(status().isNotFound());
+        write(post("/api/admin/assets"), body("NEW-ASSET", "AVAILABLE")).andExpect(status().isNotFound());
+        var otherCategory = categories.saveAndFlush(new Category("Other"));
+        var otherBody = new HashMap<>(body("OTHER", "AVAILABLE"));
+        otherBody.put("categoryId", otherCategory.getId());
+        var otherResult = write(post("/api/admin/assets"), otherBody).andExpect(status().isCreated()).andReturn();
+        long otherId = json.readTree(otherResult.getResponse().getContentAsString()).path("data").path("id").asLong();
+        write(put("/api/admin/assets/{id}", otherId), body("OTHER", "AVAILABLE")).andExpect(status().isNotFound());
+        assertThat(categories.findById(categoryId).orElseThrow().getDeletedAt()).isEqualTo(DomainFixtures.NOW);
+        assertThat(assets.findById(id).orElseThrow().getCategory().getId()).isEqualTo(categoryId);
+        assertThat(jdbc.queryForObject("select count(*) from asset_requisition_status_history", Long.class)).isEqualTo(2L);
+        admin(get("/api/admin/requisitions")).andExpect(jsonPath("$.data[0].asset.code").value("LPT001"));
     }
 
-    @Test void foreignKeyFailureAfterStaleCategoryReferenceCheckMapsToCategoryInUse() throws Exception {
+    @Test void activeAssetGuardDoesNotDependOnHistoricalReferenceCount() throws Exception {
         create("RACED-REFERENCE");
-        // Simulate the pre-check's zero snapshot before a competing asset insert commits.
+        // A historical reference count must not bypass the active-asset guard.
         org.mockito.Mockito.doReturn(0L).when(assets).countByCategoryId(categoryId);
         admin(delete("/api/admin/categories/{id}", categoryId)).andExpect(status().isConflict())
             .andExpect(jsonPath("$.errorCode").value("CATEGORY_IN_USE"));
@@ -189,7 +204,8 @@ class InventoryTests {
             long id = create(terminal.name());
             loan(id, 0, 2, RequisitionStatus.PENDING, RequisitionStatus.APPROVED, terminal);
             if (terminal == RequisitionStatus.RETURNED)
-                admin(get("/api/admin/assets").param("search", terminal.name())).andExpect(jsonPath("$.data[0].borrowingStatus").value("BORROWED"));
+                admin(get("/api/admin/assets").param("search", terminal.name())).andExpect(jsonPath("$.data[0].borrowingStatus").value("AVAILABLE"))
+                    .andExpect(jsonPath("$.data[0].borrowingAvailable").value(true));
             write(put("/api/admin/assets/{id}", id), body(terminal.name(), "UNAVAILABLE")).andExpect(status().isOk());
             admin(delete("/api/admin/assets/{id}", id)).andExpect(status().isNoContent());
             assertThat(assets.findById(id).orElseThrow().getDeletedAt()).isNotNull();

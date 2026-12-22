@@ -13,9 +13,11 @@ public class CategoryService {
     public record CategoryView(Long id, String name, long activeAssetCount) {}
     private final CategoryRepository categories;
     private final AssetRepository assets;
-    public CategoryService(CategoryRepository categories, AssetRepository assets) {
+    private final BusinessTime time;
+    public CategoryService(CategoryRepository categories, AssetRepository assets, BusinessTime time) {
         this.categories = categories;
         this.assets = assets;
+        this.time = time;
     }
     public List<CategoryView> list(String search) {
         String literal = search == null ? "" : search.strip().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
@@ -36,7 +38,12 @@ public class CategoryService {
     @Transactional
     public void delete(long id) {
         var category = require(id);
-        if (assets.countByCategoryId(id) != 0) throw inUse();
+        if (assets.countByCategoryIdAndDeletedAtIsNull(id) != 0) throw inUse();
+        if (assets.countByCategoryId(id) != 0) {
+            category.softDelete(time.now());
+            categories.flush();
+            return;
+        }
         try {
             categories.delete(category);
             categories.flush(); // Surface a raced FK failure within this operation's boundary.
@@ -45,12 +52,12 @@ public class CategoryService {
         }
     }
     private Category require(long id) {
-        return categories.findById(QueryConventions.positiveId(id)).orElseThrow(() -> DomainException.notFound("Category"));
+        return categories.lockActiveById(QueryConventions.positiveId(id)).orElseThrow(() -> DomainException.notFound("Category"));
     }
     private CategoryView view(Category category) {
         return new CategoryView(category.getId(), category.getName(), assets.countByCategoryIdAndDeletedAtIsNull(category.getId()));
     }
     private DomainException inUse() {
-        return DomainException.conflict("CATEGORY_IN_USE", "The category is referenced by assets.");
+        return DomainException.conflict("CATEGORY_IN_USE", "The category is referenced by active assets.");
     }
 }

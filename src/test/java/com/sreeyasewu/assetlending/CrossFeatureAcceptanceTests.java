@@ -74,7 +74,9 @@ class CrossFeatureAcceptanceTests {
         conflict("ASSET_OVERDUE", () -> admin.approve(reviewer, waiting.id(), new DecisionRequest("Approve")));
         admin.recordReturn(reviewer, loan.id(), null);
         assertThat(user.detail(owner, loan.id()).overdue()).isFalse();
-        conflict("ASSET_DATE_CONFLICT", () -> user.create(owner, request(1, 1)));
+        var sameDay = user.create(owner, request(1, 1));
+        admin.approve(reviewer, sameDay.id(), new DecisionRequest("Available immediately after return"));
+        admin.recordReturn(reviewer, sameDay.id(), null);
         admin.approve(reviewer, waiting.id(), new DecisionRequest("Now free"));
         assertThat(user.detail(owner, loan.id()).statusHistory()).extracting(RequisitionViewService.HistoryView::status)
             .containsExactly(RequisitionStatus.PENDING, RequisitionStatus.APPROVED, RequisitionStatus.RETURNED);
@@ -96,9 +98,11 @@ class CrossFeatureAcceptanceTests {
         inventory.delete(asset);
         assertThat(user.detail(owner, rejected.id()).statusHistory().getLast().notes()).isEqualTo("Declined");
         assertThat(admin.detail(reserved.id()).status()).isEqualTo(RequisitionStatus.RETURNED);
-        conflict("CATEGORY_IN_USE", () -> categories.delete(category));
+        categories.delete(category);
+        assertThat(categories.list(null)).isEmpty();
+        assertThat(admin.detail(reserved.id()).status()).isEqualTo(RequisitionStatus.RETURNED);
     }
-    @Test void categoryCountsUseOneQueryAndAvailabilityOmitsOldReturns() {
+    @Test void categoryCountsUseOneQueryAndAvailabilityOmitsCompletedLoansImmediately() {
         for (int i = 0; i < 12; i++) categories.create("Category " + i);
         var loan = user.create(owner, request(0, 0));
         admin.approve(reviewer, loan.id(), new DecisionRequest("Approved"));
@@ -113,10 +117,15 @@ class CrossFeatureAcceptanceTests {
             assertThat(counts.stream().filter(c -> c.id() == category).findFirst().orElseThrow().activeAssetCount()).isEqualTo(1);
             assertThat(stats.getPrepareStatementCount()).isEqualTo(1);
         } finally { stats.setStatisticsEnabled(enabled); }
-        var dayStart = today.atStartOfDay(clock.getZone()).toInstant();
-        assertThat(history.availabilityHistory(java.util.List.of(asset), dayStart, dayStart.plusSeconds(86400))).hasSize(1);
+        assertThat(history.availabilityHistory(java.util.List.of(asset))).isEmpty();
+        assertThat(inventory.list(null, null, null, 0, 10).data().getFirst().borrowingStatus()).isEqualTo(BorrowingStatus.AVAILABLE);
+        var nextLoan = user.create(owner, request(0, 0));
+        admin.approve(reviewer, nextLoan.id(), new DecisionRequest("Borrow again today"));
+        assertThat(inventory.browse(null, null, null, null, 0, 10).data().getFirst().borrowingStatus()).isEqualTo(BorrowingStatus.BORROWED);
+        admin.recordReturn(reviewer, nextLoan.id(), null);
+        assertThat(inventory.browse(null, null, null, null, 0, 10).data().getFirst().borrowingStatus()).isEqualTo(BorrowingStatus.AVAILABLE);
         clock.now = START.plusSeconds(86400);
-        assertThat(history.availabilityHistory(java.util.List.of(asset), dayStart.plusSeconds(86400), dayStart.plusSeconds(172800))).isEmpty();
+        assertThat(history.availabilityHistory(java.util.List.of(asset))).isEmpty();
         assertThat(inventory.browse(null, null, null, null, 0, 10).data().getFirst().borrowingAvailable()).isTrue();
         assertThat(user.detail(owner, loan.id()).statusHistory()).hasSize(3);
     }

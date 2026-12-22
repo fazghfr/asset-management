@@ -25,10 +25,14 @@ class AvailabilityPolicyTests {
         var loans = List.of(loan(RequisitionStatus.PENDING,0,3,null),loan(RequisitionStatus.REJECTED,0,3,null),loan(RequisitionStatus.RETURNED,-2,3,today.minusDays(1).atStartOfDay(zone).toInstant()));
         assertThat(policy.evaluate(asset,loans,null,today,zone).borrowingAvailable()).isTrue();
     }
-    @Test void actualReturnDayBlocksTodayButReleasesTomorrowInBusinessTimezone() {
+    @Test void actualReturnImmediatelyReleasesTodayAndScheduledFuture() {
         var loans = List.of(loan(RequisitionStatus.RETURNED,-2,3,Instant.parse("2026-12-21T18:00:00Z")));
-        assertThat(policy.evaluate(asset,loans,null,today,zone).borrowingAvailable()).isFalse();
+        assertThat(policy.evaluate(asset,loans,null,today,zone)).isEqualTo(new AvailabilityPolicy.Result(true,BorrowingStatus.AVAILABLE));
+        assertThat(policy.evaluate(asset,loans,new DateRange(today,today.plusDays(3)),today,zone)).isEqualTo(new AvailabilityPolicy.Result(true,BorrowingStatus.AVAILABLE));
         assertThat(policy.evaluate(asset,loans,new DateRange(today.plusDays(1),today.plusDays(1)),today,zone).borrowingAvailable()).isTrue();
+        var withOtherLoan = List.of(loans.getFirst(), loan(RequisitionStatus.APPROVED,0,1,null));
+        assertThat(policy.evaluate(asset,withOtherLoan,null,today,zone)).isEqualTo(new AvailabilityPolicy.Result(false,BorrowingStatus.BORROWED));
+        assertThat(policy.evaluate(asset,withOtherLoan,new DateRange(today,today),today,zone)).isEqualTo(new AvailabilityPolicy.Result(false,BorrowingStatus.CONFLICT));
     }
     @Test void unresolvedOverdueBlocksEvenDistantFuture() {
         var loans = List.of(loan(RequisitionStatus.APPROVED,-3,-1,null));

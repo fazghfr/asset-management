@@ -123,13 +123,17 @@ def main():
     check([h["status"] for h in detail["statusHistory"]] == ["PENDING", "APPROVED", "RETURNED"], "chronological history")
     check(detail["returnedAt"].endswith("+07:00") and detail["requestedAt"].endswith("+07:00"), "timestamp offsets")
     check(detail["statusHistory"][1]["notes"] == "Reviewed", "normalized decision notes")
-    # Returned today occupies today, but tomorrow is available; rejection reserves nothing.
+    # Confirmed returns release today and the remaining scheduled dates immediately.
+    today_browse = user.call("GET", f"/api/assets?search={tag}&borrowDate={today}&returnDueDate={today}")["data"][0]
+    check(today_browse["borrowingAvailable"] and today_browse["borrowingStatus"] == "AVAILABLE", "return releases today")
     browse = user.call("GET", f"/api/assets?search={tag}&borrowDate={tomorrow}&returnDueDate={tomorrow}")["data"][0]
     check(browse["borrowingAvailable"] and browse["availabilityStatus"] == "AVAILABLE", "return releases future dates")
     admin.call("DELETE", f"/api/admin/assets/{asset}", expected=204)
     user.call("GET", f"/api/requisitions/me/{first['id']}")
-    admin.call("DELETE", f"/api/admin/categories/{category}", expected=409, error="CATEGORY_IN_USE")
     admin.call("POST", "/api/admin/assets", asset_body, 409, "DUPLICATE_ASSET_CODE")
+    admin.call("DELETE", f"/api/admin/categories/{category}", expected=204)
+    check(user.call("GET", "/api/categories?search=" + tag)["data"] == [], "deleted category hidden")
+    user.call("GET", f"/api/requisitions/me/{first['id']}")
     spare = admin.call("POST", "/api/admin/categories", {"name": tag + "-empty"}, 201)["data"]["id"]
     admin.call("DELETE", f"/api/admin/categories/{spare}", expected=204)
     admin.call("GET", "/api/admin/assets?size=101", expected=400, error="VALIDATION_ERROR")

@@ -74,7 +74,7 @@ public class AssetService {
         return asset;
     }
     private Category category(long id) {
-        return categories.findById(QueryConventions.positiveId(id)).orElseThrow(() -> DomainException.notFound("Category"));
+        return categories.lockActiveById(QueryConventions.positiveId(id)).orElseThrow(() -> DomainException.notFound("Category"));
     }
     private boolean has(long id, RequisitionStatus status) { return !requests.findByAssetAndLatestStatus(id, status).isEmpty(); }
     private DomainException outstanding() {

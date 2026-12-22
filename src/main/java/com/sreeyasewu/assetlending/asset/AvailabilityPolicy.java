@@ -16,10 +16,8 @@ public class AvailabilityPolicy {
         List<Loan> approved = loans.stream().filter(l -> l.status() == RequisitionStatus.APPROVED && l.returnedAt() == null).toList();
         if (approved.stream().anyMatch(l -> l.dueDate().isBefore(today))) return new Result(false, BorrowingStatus.OVERDUE);
         boolean overlap = approved.stream().anyMatch(l -> new DateRange(l.borrowDate(), l.dueDate()).overlaps(interval));
-        boolean returnedToday = loans.stream().anyMatch(l -> l.status() == RequisitionStatus.RETURNED && l.returnedAt() != null
-            && l.returnedAt().atZone(zone).toLocalDate().equals(today) && interval.contains(today));
-        if (requested != null && (overlap || returnedToday)) return new Result(false, BorrowingStatus.CONFLICT);
-        if (overlap || returnedToday) return new Result(false, BorrowingStatus.BORROWED);
+        if (requested != null && overlap) return new Result(false, BorrowingStatus.CONFLICT);
+        if (overlap) return new Result(false, BorrowingStatus.BORROWED);
         boolean active = approved.stream().anyMatch(l -> new DateRange(l.borrowDate(), l.dueDate()).contains(today));
         if (active) return new Result(true, BorrowingStatus.BORROWED);
         boolean future = approved.stream().anyMatch(l -> l.borrowDate().isAfter(today));

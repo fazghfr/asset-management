@@ -131,12 +131,14 @@ class UserBorrowingTests {
         submit(body(asset, 4, 4)).andExpect(status().isCreated());
         submit(body(asset, 0, 0)).andExpect(status().isCreated());
     }
-    @Test void latestRejectedAndReturnedReleaseReservationsButActualReturnDayIsOccupied() throws Exception {
+    @Test void latestRejectedAndReturnedReleaseReservationsIncludingActualReturnDay() throws Exception {
         loan(asset, owner, 0, 5, null, RequisitionStatus.PENDING, RequisitionStatus.REJECTED);
         loan(asset, owner, -2, 5, NOW.minusSeconds(86400), RequisitionStatus.APPROVED, RequisitionStatus.RETURNED);
         submit(body(asset, 0, 0)).andExpect(status().isCreated());
         loan(asset, owner, -2, 5, NOW, RequisitionStatus.APPROVED, RequisitionStatus.RETURNED);
-        submit(body(asset, 0, 0)).andExpect(status().isConflict()).andExpect(jsonPath("$.errorCode").value("ASSET_DATE_CONFLICT"));
+        getAsUser(get("/api/assets")).andExpect(jsonPath("$.data[0].borrowingStatus").value("AVAILABLE"))
+            .andExpect(jsonPath("$.data[0].borrowingAvailable").value(true));
+        submit(body(asset, 0, 0)).andExpect(status().isCreated());
         submit(body(asset, 1, 1)).andExpect(status().isCreated());
     }
     @Test void deterministicOperationalOverdueConflictAndMissingPrecedence() throws Exception {

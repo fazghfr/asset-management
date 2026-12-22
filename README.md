@@ -137,7 +137,7 @@ Both roles can read categories. `/api/admin/**` requires ADMIN; asset browsing a
 
 ## Categories and Admin inventory
 
-After login and CSRF refresh, both roles can call `GET /api/categories?search=lap`. Admin responses include `activeAssetCount`; User responses currently include it too. Category writes use `POST /api/admin/categories` and `PUT /api/admin/categories/{id}` with `{"name":"Laptop"}`. `DELETE /api/admin/categories/{id}` returns an empty 204 or 409 `CATEGORY_IN_USE`, including references from deleted assets.
+After login and CSRF refresh, both roles can call `GET /api/categories?search=lap`. Admin responses include `activeAssetCount`; User responses currently include it too. Category writes use `POST /api/admin/categories` and `PUT /api/admin/categories/{id}` with `{"name":"Laptop"}`. `DELETE /api/admin/categories/{id}` returns an empty 204 when no active assets use the category, or 409 `CATEGORY_IN_USE` otherwise. Categories referenced only by deleted assets are soft-deleted and hidden from lists/selectors; their history and unique names remain reserved. Unreferenced categories are hard-deleted. Writes to or assignments using deleted categories return 404. Category deletion and asset assignment share a category lock.
 
 Admin inventory uses `GET /api/admin/assets?search=think&categoryId=1&availabilityStatus=AVAILABLE&page=0&size=10`. All filters are optional and combine; search matches literal code/name fragments case-insensitively. Results exclude deleted assets, sort by ID ascending, and include `pagination` alongside `data`. Page defaults are 0/10; sizes must be 1–100. A nonexistent category filter returns an empty list.
 
@@ -150,6 +150,8 @@ Create with `POST /api/admin/assets`; edit with `PUT /api/admin/assets/{id}`. Bo
 Use the same credentialed fetch and CSRF header as the authentication example for every write. Names/codes are stripped; limits are category name 100, asset code 50, asset name 200 Unicode code points. Duplicate names/codes return their documented 409 codes. Codes remain reserved after deletion. Every Asset response includes nested category, persisted `availabilityStatus`, computed `borrowingAvailable`, and computed `borrowingStatus` for today's business date.
 
 `DELETE /api/admin/assets/{id}` soft deletes and returns an empty 204. Latest PENDING/APPROVED requisitions block deletion. Disabling an asset with any latest APPROVED request also returns 409 `ASSET_HAS_ACTIVE_REQUISITIONS`, including future/overdue loans. Returned/rejected history remains stored after deletion; later edits/deletes of the asset return 404. Borrowing state never changes the operational flag automatically.
+
+Confirmed returns immediately release availability, including the same business day and the remaining planned period. Admin inventory and employee browsing show `AVAILABLE` after return unless another outstanding approval or operational restriction applies. New requests and approvals may reuse the asset today; completed loan history remains intact.
 
 ## User borrowing
 
