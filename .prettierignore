@@ -2,3 +2,6 @@
 dist
 package-lock.json
 .impeccable
+.integration
+test-results
+playwright-report

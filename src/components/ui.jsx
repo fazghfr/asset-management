@@ -1,24 +1,14 @@
-﻿const labels = {
-  AVAILABLE: 'Tersedia',
-  UNAVAILABLE: 'Tidak tersedia',
-  BORROWED: 'Dipinjam',
-  RESERVED: 'Dipesan',
-  OVERDUE: 'Terlambat',
-  CONFLICT: 'Bentrok',
-  PENDING: 'Menunggu',
-  APPROVED: 'Disetujui',
-  REJECTED: 'Ditolak',
-  RETURNED: 'Dikembalikan',
-}
+import { errorMessage } from '../api/errors'
+
+import { statusLabels } from '../lib/status'
 
 export function StatusBadge({ status }) {
   return (
-    <span className={'status status-' + status.toLowerCase()}>
-      {labels[status] ?? status}
+    <span className={'status status-' + String(status).toLowerCase()}>
+      {statusLabels[status] ?? status}
     </span>
   )
 }
-
 export function Field({ label, id, children, className = '' }) {
   return (
     <div className={'field ' + className}>
@@ -27,21 +17,47 @@ export function Field({ label, id, children, className = '' }) {
     </div>
   )
 }
-
-export function PreviewButton({ children, primary = false }) {
+export function Button({
+  children,
+  primary = false,
+  className = '',
+  ...props
+}) {
   return (
     <button
       type="button"
-      className={'btn small ' + (primary ? 'primary' : '')}
-      disabled
-      title="Tersedia setelah integrasi API"
+      className={'btn ' + (primary ? 'primary ' : '') + className}
+      {...props}
     >
       {children}
     </button>
   )
 }
-
-export function DataTable({ headers, children, count, noun = 'data' }) {
+export function ErrorNotice({ error }) {
+  if (!error) return null
+  return (
+    <div className="error-notice" role="alert">
+      <p>{errorMessage(error)}</p>
+      {Object.entries(error.fieldErrors ?? {}).length > 0 && (
+        <ul>
+          {Object.entries(error.fieldErrors).map(([field, message]) => (
+            <li key={field}>
+              {field}: {message}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  )
+}
+export function DataTable({
+  headers,
+  children,
+  count,
+  loading,
+  pagination,
+  onPage,
+}) {
   return (
     <>
       <div
@@ -49,6 +65,7 @@ export function DataTable({ headers, children, count, noun = 'data' }) {
         role="region"
         aria-label="Tabel data"
         tabIndex={0}
+        aria-busy={loading}
       >
         <table>
           <thead>
@@ -61,7 +78,13 @@ export function DataTable({ headers, children, count, noun = 'data' }) {
             </tr>
           </thead>
           <tbody>
-            {count ? (
+            {loading ? (
+              <tr>
+                <td colSpan={headers.length} className="empty" role="status">
+                  Memuat data…
+                </td>
+              </tr>
+            ) : count ? (
               children
             ) : (
               <tr>
@@ -75,9 +98,36 @@ export function DataTable({ headers, children, count, noun = 'data' }) {
       </div>
       <div className="table-footer">
         <span aria-live="polite">
-          Menampilkan {count} {noun}
+          {loading
+            ? 'Memuat…'
+            : 'Menampilkan ' +
+              count +
+              ' dari ' +
+              (pagination?.totalElements ?? count) +
+              ' data'}
         </span>
-        <span>Halaman 1 dari 1</span>
+        {pagination && (
+          <div className="pagination">
+            <Button
+              className="small"
+              disabled={loading || pagination.page <= 0}
+              onClick={() => onPage(pagination.page - 1)}
+            >
+              Sebelumnya
+            </Button>
+            <span>
+              Halaman {pagination.totalPages ? pagination.page + 1 : 1} dari{' '}
+              {Math.max(1, pagination.totalPages)}
+            </span>
+            <Button
+              className="small"
+              disabled={loading || pagination.page + 1 >= pagination.totalPages}
+              onClick={() => onPage(pagination.page + 1)}
+            >
+              Berikutnya
+            </Button>
+          </div>
+        )}
       </div>
     </>
   )

@@ -1,15 +1,45 @@
-﻿import { useState } from 'react'
+import { useState } from 'react'
 import { Brand } from '../components/Brand'
-import { Field } from '../components/ui'
+import { ErrorNotice, Field } from '../components/ui'
+import { useAuth } from '../auth/context'
 
 export function LoginPage() {
+  const { login } = useAuth()
   const [showPassword, setShowPassword] = useState(false)
-  const [notice, setNotice] = useState('')
-  function handleSubmit(event) {
+  const [error, setError] = useState(null)
+  const [busy, setBusy] = useState(false)
+  async function handleSubmit(event) {
     event.preventDefault()
-    setNotice(
-      'Login belum terhubung API. Gunakan navigasi preview untuk melihat halaman Admin atau User.',
-    )
+    if (busy) return
+    const values = new FormData(event.currentTarget)
+    const username = values.get('username').trim()
+    const password = values.get('password')
+    setError(null)
+    if (
+      !username ||
+      [...username].length > 100 ||
+      !password.trim() ||
+      new TextEncoder().encode(password).length > 72
+    ) {
+      setError(
+        new Error(
+          'Isi username (maksimal 100 karakter) dan kata sandi (maksimal 72 byte).',
+        ),
+      )
+      return
+    }
+    setBusy(true)
+    try {
+      await login({ username, password })
+    } catch (failure) {
+      setError(
+        failure.status === 401
+          ? new Error('Username atau kata sandi salah.')
+          : failure,
+      )
+    } finally {
+      setBusy(false)
+    }
   }
   return (
     <main id="main" className="login">
@@ -17,15 +47,15 @@ export function LoginPage() {
         <Brand />
         <h1 id="login-title">Masuk</h1>
         <p className="muted">Masukkan username dan kata sandi Anda.</p>
-        <form onSubmit={handleSubmit}>
+        <form onSubmit={handleSubmit} aria-busy={busy}>
           <Field label="Username" id="username">
             <input
               id="username"
               name="username"
               autoComplete="username"
               placeholder="Masukkan username"
-              maxLength={100}
               required
+              disabled={busy}
             />
           </Field>
           <Field label="Kata sandi" id="password">
@@ -37,6 +67,7 @@ export function LoginPage() {
                 autoComplete="current-password"
                 placeholder="Masukkan kata sandi"
                 required
+                disabled={busy}
               />
               <button
                 className="btn"
@@ -49,13 +80,9 @@ export function LoginPage() {
               </button>
             </div>
           </Field>
-          {notice && (
-            <p className="notice-message" role="status">
-              {notice}
-            </p>
-          )}
-          <button className="btn primary" type="submit">
-            Masuk
+          <ErrorNotice error={error} />
+          <button className="btn primary" type="submit" disabled={busy}>
+            {busy ? 'Memproses…' : 'Masuk'}
           </button>
         </form>
         <p className="notice">Gunakan akun yang diberikan oleh admin.</p>

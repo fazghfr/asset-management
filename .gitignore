@@ -15,6 +15,9 @@ dist-ssr
 .env.*
 !.env.example
 .impeccable/
+.integration/
+test-results/
+playwright-report/
 
 # Editor directories and files
 .vscode/*
