@@ -47,7 +47,7 @@ class InventoryTests {
         clearInventory();
         categoryId = categories.saveAndFlush(new Category("Laptop")).getId();
         actorId = users.findByUsername("inventory-fixture").orElseGet(() -> users.saveAndFlush(
-            new UserAccount("inventory-fixture", "$2a$12$unusedTestHash", roles.findByName(RoleName.USER).orElseThrow()))).getId();
+            new UserAccount("inventory-fixture", "Test", "Account", "$2a$12$unusedTestHash", roles.findByName(RoleName.USER).orElseThrow()))).getId();
     }
     @AfterEach void clearInventory() {
         jdbc.update("delete from asset_requisition_status_history");

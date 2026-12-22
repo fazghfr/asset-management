@@ -10,7 +10,7 @@ final class DomainFixtures {
     private final EntityManager em;
     DomainFixtures(EntityManager em) { this.em = em; }
     <T> T persist(T entity) { em.persist(entity); return entity; }
-    UserAccount user(String name, Role role) { return persist(new UserAccount(name, "$2a$12$unusedTestHash", role)); }
+    UserAccount user(String name, Role role) { return persist(new UserAccount(name, "Test", "Account", "$2a$12$unusedTestHash", role)); }
     Asset asset(Category category) { return persist(new Asset("LPT001", "Laptop", category, AvailabilityStatus.AVAILABLE, null)); }
     AssetRequisition request(Asset asset, UserAccount user, RequisitionStatus... states) {
         var request = persist(new AssetRequisition(NOW, LocalDate.of(2026,12,22), LocalDate.of(2026,12,25), null, "Team presentation", asset, user));

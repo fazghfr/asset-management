@@ -62,7 +62,7 @@ class Browser:
         old_cookie = next(c.value for c in self.cookies if c.name == "JSESSIONID")
         old_csrf = self.csrf
         account = self.call("POST", "/api/auth/login", {"username": username, "password": password})["data"]
-        check(set(account) == {"id", "username", "role"} and account["role"] == role, "account DTO")
+        check(set(account) == {"id", "username", "firstName", "lastName", "name", "role"} and account["role"] == role, "account DTO")
         check(next(c.value for c in self.cookies if c.name == "JSESSIONID") != old_cookie, "session rotation")
         self.csrf = old_csrf
         self.call("POST", "/api/auth/logout", expected=403, error="FORBIDDEN")
@@ -77,8 +77,8 @@ def main():
     admin, user, anonymous = Browser(), Browser(), Browser()
     anonymous.call("GET", "/api/auth/me", expected=401, error="UNAUTHENTICATED")
     anonymous.call("POST", "/api/auth/login", {}, expected=403, error="FORBIDDEN", csrf=False)
-    admin.login("admin", admin_password, "ADMIN")
-    account = user.login("user", user_password, "USER")
+    admin.login("admin@example.com", admin_password, "ADMIN")
+    account = user.login("user@example.com", user_password, "USER")
     user.call("GET", "/api/admin/requisitions", expected=403, error="FORBIDDEN")
     admin.call("GET", "/api/assets", expected=403, error="FORBIDDEN")
     tag = "accept-" + uuid.uuid4().hex[:12]

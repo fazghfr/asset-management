@@ -45,8 +45,8 @@ class CrossFeatureAcceptanceTests {
         clear();
         clock.now = START;
         today = LocalDate.now(clock);
-        owner = users.saveAndFlush(new UserAccount("acceptance-user", "unused", roles.findByName(RoleName.USER).orElseThrow())).getId();
-        reviewer = users.saveAndFlush(new UserAccount("acceptance-admin", "unused", roles.findByName(RoleName.ADMIN).orElseThrow())).getId();
+        owner = users.saveAndFlush(new UserAccount("acceptance-user", "Test", "Account", "unused", roles.findByName(RoleName.USER).orElseThrow())).getId();
+        reviewer = users.saveAndFlush(new UserAccount("acceptance-admin", "Test", "Account", "unused", roles.findByName(RoleName.ADMIN).orElseThrow())).getId();
         category = categories.create("Acceptance").id();
         asset = inventory.create(new AssetWrite("ACCEPTANCE", "Laptop", category, AvailabilityStatus.AVAILABLE)).id();
     }

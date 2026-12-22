@@ -76,7 +76,7 @@ Select `demo` explicitly alongside a database profile. Supply passwords through 
 .\mvnw.cmd spring-boot:run '-Dspring-boot.run.profiles=mysql,demo'
 ```
 
-This creates `admin` / ADMIN and `user` / USER when absent, with BCrypt strength 12. Existing accounts are never overwritten. Passwords require 12 or more characters and at most 72 UTF-8 bytes. Missing passwords fail demo startup; the runner never logs them. Demo provisioning is disabled by default. Only required role records are seeded by migrations.
+This creates `admin@example.com` / ADMIN (Admin Account) and `user@example.com` / USER (User Account) when absent, with BCrypt strength 12. Existing accounts are never overwritten. Passwords require 12 or more characters and at most 72 UTF-8 bytes. Missing passwords fail demo startup; the runner never logs them. Demo provisioning is disabled by default. Only required role records are seeded by migrations.
 
 These database accounts authenticate through `POST /api/auth/login`. There is no generated starter account or password. New Users can self-register as described below; Admin accounts require trusted provisioning.
 
@@ -85,12 +85,26 @@ These database accounts authenticate through `POST /api/auth/login`. There is no
 Bootstrap `GET /api/auth/csrf`, retain its session cookie, then send `POST /api/auth/register` with that token's `X-CSRF-TOKEN` header and JSON:
 
 ```json
-{"username":"new-user","password":"a-long-personal-password"}
+{"username":"new-user@example.com","firstName":"New","lastName":"User","password":"a-long-personal-password"}
 ```
 
-Success is HTTP 201 with `{"message":"Success","data":{"id":3,"username":"new-user","role":"USER"}}`. The server always assigns USER: client fields such as `role`, `roleId`, `id`, or `passwordHash` cannot grant Admin access or override generated data. Only id/username/role are returned. Registration does not authenticate the session; next call the normal login endpoint, then refresh CSRF as described below. An existing authenticated session is preserved if it registers another account.
+Success is HTTP 201 with `{"message":"Success","data":{"id":3,"username":"new-user@example.com","firstName":"New","lastName":"User","name":"New User","role":"USER"}}`. The server always assigns USER: client fields such as `role`, `roleId`, `id`, or `passwordHash` cannot grant Admin access or override generated data. Account responses return id, username, firstName, lastName, name, and role; credentials are never returned. Registration does not authenticate the session; next call the normal login endpoint, then refresh CSRF as described below. An existing authenticated session is preserved if it registers another account.
 
-Usernames are stripped, nonblank, at most 100 Unicode code points, and case/accent-sensitive under the database uniqueness constraint. Passwords are preserved exactly, nonblank, at least 12 Unicode characters and at most 72 UTF-8 bytes; they use BCrypt strength 12. Invalid/malformed input returns 400 `VALIDATION_ERROR`; missing/invalid CSRF returns 403 `FORBIDDEN`; an existing username returns 409 `DUPLICATE_USERNAME`. A unique database constraint also protects concurrent registration. No schema migration is needed.
+The `username` field is a valid email address (including a dotted domain), trimmed and normalized to lowercase, with a maximum of 100 Unicode code points. Login uses the same normalization. Email uniqueness is therefore case insensitive through normalized storage. First and last names are required, trimmed, and limited to 100 Unicode code points each. `name` is computed as first name + a space + last name. Passwords are preserved exactly, nonblank, at least 12 Unicode characters and at most 72 UTF-8 bytes; they use BCrypt strength 12. Invalid input returns 400 `VALIDATION_ERROR`; missing/invalid CSRF returns 403 `FORBIDDEN`; duplicate emails return 409 `DUPLICATE_USERNAME`, including concurrent registrations.
+
+Flyway V5 adds non-null `first_name` and `last_name` columns. Existing rows receive their original username as first name and `Account` as last name. It preserves existing credentials and account/history IDs. Requisition requester and history actor summaries also include firstName, lastName, and name.
+
+### Update the three existing local accounts
+
+After V5 has run, this explicit local-only utility maps `admin`, `user`, and `Akun testing` to `admin@example.com` (Admin Account), `user@example.com` (User Account), and `user1@example.com` (Akun Testing), preserving IDs and roles. It resets these three passwords to `passwordtest` using BCrypt strength 12. It accepts only the local `asset_lending` URL and rolls back all updates if account mappings conflict. This is separate from automatic migrations and demo provisioning.
+
+```powershell
+.\mvnw.cmd dependency:build-classpath '-Dmdep.outputFile=target/account-update-classpath.txt'
+$accountClasspath = (Get-Content target/account-update-classpath.txt -Raw).Trim()
+& "$env:JAVA_HOME/bin/java.exe" --class-path $accountClasspath scripts/UpdateLocalAccounts.java 'jdbc:mysql://127.0.0.1:3306/asset_lending'
+```
+
+Restart the backend to load the new API and invalidate old sessions; sign in with email afterward.
 
 The local-only native Bruno collection at `api/bruno` includes folder **7. Account registration**, after the original sanity flow. It initializes a unique username, checks CSRF/validation/duplicate handling, attempts Admin role injection, registers and logs in a USER, checks `/auth/me`, verifies User/Admin access restrictions and logs out. It uses your private environment's `userPassword` for the test account (must meet the registration password limits); runtime credentials/IDs are not written into environment files. The created test account remains because there is no account deletion API. The collection and private credentials stay excluded from Git.
 
@@ -117,7 +131,7 @@ const login = await fetch(`${base}/auth/login`, {
   body: JSON.stringify({ username, password })
 });
 if (!login.ok) throw new Error('Login failed');
-const account = (await login.json()).data; // id, username, role only
+const account = (await login.json()).data; // id, username (email), firstName, lastName, name, role
 await refreshCsrf(); // successful login rotates session ID and invalidates old token
 const me = await fetch(`${base}/auth/me`, { credentials: 'include' });
 // Send [csrf.headerName]: csrf.token with every POST/PUT/DELETE.
@@ -129,7 +143,7 @@ if (logout.status !== 204) throw new Error('Logout failed');
 await refreshCsrf(); // new anonymous session/token before a later login
 ```
 
-On page reload, bootstrap CSRF and call `/auth/me` to restore account context. Sessions expire after 30 minutes of inactivity. A protected read after expiry returns 401 `UNAUTHENTICATED`; an unsafe request with a stale/missing token returns 403 `FORBIDDEN` before authentication. Restore the login screen and bootstrap a fresh token. Do not automatically replay a business mutation. Wrong-role requests also return 403; refreshing a token does not change role permissions. Valid-token invalid credentials return a generic 401; malformed/blank credentials return 400. Usernames are stripped and case/accent-sensitive; passwords are preserved exactly and limited to 72 UTF-8 bytes.
+On page reload, bootstrap CSRF and call `/auth/me` to restore account context. Sessions expire after 30 minutes of inactivity. A protected read after expiry returns 401 `UNAUTHENTICATED`; an unsafe request with a stale/missing token returns 403 `FORBIDDEN` before authentication. Restore the login screen and bootstrap a fresh token. Do not automatically replay a business mutation. Wrong-role requests also return 403; refreshing a token does not change role permissions. Valid-token invalid credentials return a generic 401; malformed/blank credentials return 400. Email usernames are trimmed and normalized to lowercase; passwords are preserved exactly and limited to 72 UTF-8 bytes.
 
 The session cookie is `JSESSIONID`, host-only, path `/`, HttpOnly, SameSite=Lax, and uses cookie-only tracking (no session IDs in URLs). Local HTTP defaults to Secure=false. For HTTPS set `SESSION_COOKIE_SECURE=true`, configure exact HTTPS frontend origins, and use the same site for frontend/backend so SameSite=Lax permits credentialed requests. TLS termination/forwarded-header trust must be configured for your deployment. Cross-site embedding is outside this setup. Logout invalidates the server session and expires the cookie with the same attributes. Sessions are stored in this JVM and do not survive restarts or span replicas.
 
@@ -163,7 +177,7 @@ Read owned requests with `GET /api/requisitions/me?search=think&status=PENDING&p
 
 ## Admin requisitions
 
-Admin sessions can list all requests through `GET /api/admin/requisitions?search=think&status=PENDING&page=0&size=10`. Search matches literal fragments of asset code/name or requester username. Results use request timestamp then ID descending; `GET /api/admin/requisitions/{id}` includes ordered history, including requests for soft-deleted assets.
+Admin sessions can list all requests through `GET /api/admin/requisitions?search=think&status=PENDING&page=0&size=10`. Search matches literal fragments of asset code/name or requester email or full name. Results use request timestamp then ID descending; `GET /api/admin/requisitions/{id}` includes ordered history, including requests for soft-deleted assets.
 
 Use `POST /api/admin/requisitions/{id}/approve` or `/reject` with `{"notes":"Reviewed"}` and the CSRF header. Both require PENDING and stripped notes containing 1–2000 Unicode code points. Approval rechecks dates (borrow date must not have passed), asset eligibility, unresolved overdue loans, and inclusive conflicts. `POST /api/admin/requisitions/{id}/return` requires APPROVED and the borrow date to have arrived. It accepts no body or `{"notes":"Received"}`; blank optional notes become null. Return records the actual server timestamp and one history entry atomically. All transitions return updated details; repeated/invalid transitions return 409 `INVALID_STATUS_TRANSITION`.
 
@@ -208,3 +222,6 @@ Phase 1 verification on 2026-12-22: `mvnw.cmd verify` passed 26 tests with six M
 Phase 2 verification on 2026-12-22: default `verify` passed 34 executed tests with 14 MySQL checks skipped. Full MySQL-enabled `verify` passed all 48 tests with zero failures/errors/skips and built the executable JAR. Eight inventory tests run on H2 and repeat on MySQL 8.4.3, using the dedicated `asset_lending_phase2_verify_20261222` database. The inventory suite clears its fixtures before/after each test. Coverage includes CRUD/validation, literal search/filter combinations, deterministic pagination, database uniqueness and FK-failure mapping, soft deletion/history, current/future/overdue approval guards, and actual controller role/CSRF enforcement. Logs: `target/phase2-verify.log`, `target/phase2-mysql-verify.log`.
 
 Phase 4 verification on 2026-12-22: MySQL-enabled `mvnw.cmd verify` passed all 97 tests with zero failures/errors/skips and built the executable JAR. Ten Admin lifecycle tests run on H2 and repeat on MySQL 8.4.3, with nine additional MySQL concurrency/timeout tests. The dedicated database is `asset_lending_phase4_verify_20261222`; generated log: `target/phase4-mysql-verify.log`.
+
+
+Email/name update verification (2026-12-22): all 120 H2/MySQL tests passed with zero failures, errors, or skips using the isolated `asset_lending_email_names_verify_20261222` schema. The populated-schema migration test preserves account/history links. Frontend verification passed 10 unit tests, all five Playwright integration tests, lint, and production build. The local `asset_lending` accounts were updated separately and all three email logins and restored names were verified; the four requisitions and ten history entries retained their IDs and user references. The separate HTTP acceptance run passed all 20 endpoints and restart/persistence checks using `asset_lending_email_names_http_20261222`; logs are in `target/email-name-http-acceptance.log`.

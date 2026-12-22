@@ -10,7 +10,10 @@ import java.util.*;
 @Service
 public class RequisitionViewService {
     public record AssetSummary(Long id, String code, String name) {}
-    public record UserSummary(Long id, String username) {}
+    public record UserSummary(Long id, String username, String firstName, String lastName) {
+        @com.fasterxml.jackson.annotation.JsonProperty
+        public String name() { return firstName + " " + lastName; }
+    }
     public record HistoryView(Long id, RequisitionStatus status, OffsetDateTime changedAt, UserSummary changedBy, String notes) {}
     public record RequisitionView(Long id, AssetSummary asset, UserSummary requestedBy, LocalDate borrowDate,
             LocalDate returnDueDate, OffsetDateTime requestedAt, OffsetDateTime returnedAt, String necessityRemarks,
@@ -18,7 +21,7 @@ public class RequisitionViewService {
             @JsonInclude(JsonInclude.Include.NON_NULL) List<HistoryView> statusHistory) {}
     private final BusinessTime time;
     public RequisitionViewService(BusinessTime time) { this.time = time; }
-    private UserSummary user(UserAccount u) { return new UserSummary(u.getId(), u.getUsername()); }
+    private UserSummary user(UserAccount u) { return new UserSummary(u.getId(), u.getUsername(), u.getFirstName(), u.getLastName()); }
     public RequisitionView view(AssetRequisition r, RequisitionStatus status, List<StatusHistory> history) {
         var a = r.getAsset();
         var entries = history == null ? null : history.stream().map(h -> new HistoryView(h.getId(), h.getStatus(),

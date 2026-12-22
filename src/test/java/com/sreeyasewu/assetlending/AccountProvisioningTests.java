@@ -13,13 +13,13 @@ class AccountProvisioningTests {
     @Autowired org.springframework.context.ApplicationContext context;
     @Test void demoAccountsHaveSeparateRolesAndBcryptHashesAndProvisioningIsIdempotent() throws Exception {
         var encoder = new BCryptPasswordEncoder();
-        var admin = users.findByUsername("admin").orElseThrow();
-        var user = users.findByUsername("user").orElseThrow();
+        var admin = users.findByUsername("admin@example.com").orElseThrow();
+        var user = users.findByUsername("user@example.com").orElseThrow();
         assertThat(admin.getRole().getName()).isEqualTo(RoleName.ADMIN);
         assertThat(user.getRole().getName()).isEqualTo(RoleName.USER);
         assertThat(encoder.matches("fixture-admin-password",admin.getPasswordHash())).isTrue();
         assertThat(encoder.matches("fixture-user-password",user.getPasswordHash())).isTrue();
         context.getBean("provisionAccounts",org.springframework.boot.ApplicationRunner.class).run(null);
-        assertThat(users.findByUsername("admin").orElseThrow().getPasswordHash()).isEqualTo(admin.getPasswordHash());
+        assertThat(users.findByUsername("admin@example.com").orElseThrow().getPasswordHash()).isEqualTo(admin.getPasswordHash());
     }
 }

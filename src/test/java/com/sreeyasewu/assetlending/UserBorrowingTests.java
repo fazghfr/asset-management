@@ -53,8 +53,8 @@ class UserBorrowingTests {
     @BeforeEach void setup() {
         clear();
         var role = roles.findByName(RoleName.USER).orElseThrow();
-        owner = users.saveAndFlush(new UserAccount("borrowing-owner", "unused", role)).getId();
-        other = users.saveAndFlush(new UserAccount("borrowing-other", "unused", role)).getId();
+        owner = users.saveAndFlush(new UserAccount("borrowing-owner", "Test", "Account", "unused", role)).getId();
+        other = users.saveAndFlush(new UserAccount("borrowing-other", "Test", "Account", "unused", role)).getId();
         category = categories.saveAndFlush(new Category("Laptop")).getId();
         asset = asset("LPT001", AvailabilityStatus.AVAILABLE, false);
     }
@@ -68,7 +68,7 @@ class UserBorrowingTests {
     long asset(String code, AvailabilityStatus status, boolean deleted) {
         return assets.saveAndFlush(new Asset(code, "ThinkPad", categories.findById(category).orElseThrow(), status, deleted ? NOW : null)).getId();
     }
-    AccountPrincipal principal(long id) { return new AccountPrincipal(new Account(id, "fixture", RoleName.USER), "unused"); }
+    AccountPrincipal principal(long id) { return new AccountPrincipal(new Account(id, "fixture@example.com", "Test", "Account", RoleName.USER), "unused"); }
     ResultActions as(long id, MockHttpServletRequestBuilder request) throws Exception {
         return mvc.perform(request.with(user(principal(id))).with(csrf()));
     }

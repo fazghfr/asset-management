@@ -32,8 +32,8 @@ class AuthenticationSecurityTests {
 
     @BeforeEach void provision() {
         for (RoleName role : RoleName.values()) {
-            String name = "security-" + role.name();
-            if (users.findByUsername(name).isEmpty()) users.saveAndFlush(new UserAccount(name, encoder.encode(PASSWORD), roles.findByName(role).orElseThrow()));
+            String name = ("security-" + role.name()).toLowerCase(java.util.Locale.ROOT) + "@example.com";
+            if (users.findByUsername(name).isEmpty()) users.saveAndFlush(new UserAccount(name, "Test", "Account", encoder.encode(PASSWORD), roles.findByName(role).orElseThrow()));
         }
     }
 
@@ -53,7 +53,7 @@ class AuthenticationSecurityTests {
     }
     Browser authenticated(RoleName role) throws Exception {
         var browser = bootstrap(null);
-        login(browser, "security-" + role.name(), PASSWORD).andExpect(status().isOk());
+        login(browser, ("security-" + role.name()).toLowerCase(java.util.Locale.ROOT) + "@example.com", PASSWORD).andExpect(status().isOk());
         return bootstrap(browser.session());
     }
 
@@ -61,14 +61,14 @@ class AuthenticationSecurityTests {
         for (RoleName role : RoleName.values()) {
             var browser = bootstrap(null);
             String oldId = browser.session().getId();
-            var result = login(browser, "  security-" + role.name() + "  ", PASSWORD).andExpect(status().isOk())
+            var result = login(browser, "  security-" + role.name() + "@EXAMPLE.COM  ", PASSWORD).andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.role").value(role.name()))
                 .andExpect(jsonPath("$.data.id").isNumber())
                 .andExpect(jsonPath("$.data.password").doesNotExist())
                 .andExpect(jsonPath("$.data.passwordHash").doesNotExist()).andReturn();
             assertThat(browser.session().getId()).isNotEqualTo(oldId);
-            assertThat(json.readTree(result.getResponse().getContentAsString()).path("data").size()).isEqualTo(3);
-            mvc.perform(get("/api/auth/me").session(browser.session())).andExpect(status().isOk()).andExpect(jsonPath("$.data.username").value("security-" + role.name()));
+            assertThat(json.readTree(result.getResponse().getContentAsString()).path("data").size()).isEqualTo(6);
+            mvc.perform(get("/api/auth/me").session(browser.session())).andExpect(status().isOk()).andExpect(jsonPath("$.data.username").value(("security-" + role.name()).toLowerCase(java.util.Locale.ROOT) + "@example.com"));
             var context = (org.springframework.security.core.context.SecurityContext) browser.session().getAttribute("SPRING_SECURITY_CONTEXT");
             assertThat(((org.springframework.security.core.userdetails.User) context.getAuthentication().getPrincipal()).getPassword()).isNull();
         }
@@ -76,13 +76,13 @@ class AuthenticationSecurityTests {
 
     @Test void credentialValidationAndGenericAuthenticationFailures() throws Exception {
         var browser = bootstrap(null);
-        for (String body : List.of("{", "{}", "{\"username\":\" \",\"password\":\"x\"}", "{\"username\":\"security-USER\",\"password\":\" \"}"))
+        for (String body : List.of("{", "{}", "{\"username\":\" \",\"password\":\"x\"}", "{\"username\":\"security-user@example.com\",\"password\":\" \"}"))
             mvc.perform(post("/api/auth/login").session(browser.session()).header("X-CSRF-TOKEN", browser.token()).contentType("application/json").content(body))
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.errorCode").value("VALIDATION_ERROR"));
-        for (String name : List.of("security-USER", "unknown", "security-user"))
+        for (String name : List.of("security-user@example.com", "unknown@example.com", "security-User1@example.com"))
             login(browser, name, "incorrect").andExpect(status().isUnauthorized()).andExpect(jsonPath("$.errorCode").value("UNAUTHENTICATED"));
-        login(browser, "security-USER", PASSWORD.strip()).andExpect(status().isUnauthorized());
-        login(browser, "security-USER", "é".repeat(37)).andExpect(status().isBadRequest());
+        login(browser, "security-user@example.com", PASSWORD.strip()).andExpect(status().isUnauthorized());
+        login(browser, "security-user@example.com", "é".repeat(37)).andExpect(status().isBadRequest());
         login(browser, "x".repeat(101), PASSWORD).andExpect(status().isBadRequest());
     }
 
@@ -105,7 +105,7 @@ class AuthenticationSecurityTests {
 
     @Test void loginInvalidatesOldCsrfAndLogoutInvalidatesSessionAndClearsCookie() throws Exception {
         var before = bootstrap(null);
-        login(before, "security-USER", PASSWORD).andExpect(status().isOk());
+        login(before, "security-user@example.com", PASSWORD).andExpect(status().isOk());
         mvc.perform(post("/api/auth/logout").session(before.session()).header("X-CSRF-TOKEN", before.token()))
             .andExpect(status().isForbidden()).andExpect(jsonPath("$.errorCode").value("FORBIDDEN"));
         var after = bootstrap(before.session());
@@ -115,7 +115,7 @@ class AuthenticationSecurityTests {
         assertThat(after.session().isInvalid()).isTrue();
         mvc.perform(get("/api/auth/me")).andExpect(status().isUnauthorized());
         var fresh = bootstrap(null);
-        login(fresh, "security-USER", PASSWORD).andExpect(status().isOk());
+        login(fresh, "security-user@example.com", PASSWORD).andExpect(status().isOk());
     }
 
     @Test void routeMatrixEnforcesBothRolesAndDeniesUnlistedPaths() throws Exception {
@@ -165,7 +165,7 @@ class AuthenticationSecurityTests {
         String oldCookie = cookies.getCookieStore().getCookies().getFirst().getValue();
         var loggedIn = client.send(java.net.http.HttpRequest.newBuilder(java.net.URI.create(base + "/api/auth/login"))
             .header("Content-Type", "application/json").header("X-CSRF-TOKEN", token)
-            .POST(java.net.http.HttpRequest.BodyPublishers.ofString(json.writeValueAsString(java.util.Map.of("username", "security-USER", "password", PASSWORD)))).build(), java.net.http.HttpResponse.BodyHandlers.ofString());
+            .POST(java.net.http.HttpRequest.BodyPublishers.ofString(json.writeValueAsString(java.util.Map.of("username", "security-user@example.com", "password", PASSWORD)))).build(), java.net.http.HttpResponse.BodyHandlers.ofString());
         assertThat(loggedIn.statusCode()).isEqualTo(200);
         assertThat(cookies.getCookieStore().getCookies().getFirst().getValue()).isNotEqualTo(oldCookie);
         assertThat(client.send(java.net.http.HttpRequest.newBuilder(java.net.URI.create(base + "/api/auth/me")).GET().build(), java.net.http.HttpResponse.BodyHandlers.ofString()).statusCode()).isEqualTo(200);

@@ -22,7 +22,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @AutoConfigureMockMvc
 @ActiveProfiles("local")
 class AccountRegistrationTests {
-    static final String NAME = "registration-test-user";
+    static final String NAME = "registration-test-user@example.com";
     static final String PASSWORD = " A valid password with spaces ";
     @Autowired MockMvc mvc;
     @Autowired ObjectMapper json;
@@ -35,7 +35,14 @@ class AccountRegistrationTests {
     }
     ResultActions register(Map<String, ?> body) throws Exception {
         return mvc.perform(post("/api/auth/register").with(csrf()).contentType("application/json")
-            .content(json.writeValueAsString(body)));
+            .content(json.writeValueAsString(registrationBody(body))));
+    }
+
+    Map<String, Object> registrationBody(Map<String, ?> body) {
+        var input = new HashMap<String, Object>(body);
+        input.putIfAbsent("firstName", " Test ");
+        input.putIfAbsent("lastName", " Account ");
+        return input;
     }
 
     @Test void registrationAlwaysCreatesUserAndNeverReturnsCredentials() throws Exception {
@@ -48,21 +55,24 @@ class AccountRegistrationTests {
         input.put("passwordHash", "client supplied hash");
         var response = register(input).andExpect(status().isCreated())
             .andExpect(jsonPath("$.data.username").value(NAME)).andExpect(jsonPath("$.data.role").value("USER"))
+            .andExpect(jsonPath("$.data.firstName").value("Test"))
+            .andExpect(jsonPath("$.data.lastName").value("Account"))
+            .andExpect(jsonPath("$.data.name").value("Test Account"))
             .andExpect(jsonPath("$.data.id").isNumber()).andReturn();
-        assertThat(json.readTree(response.getResponse().getContentAsString()).path("data").size()).isEqualTo(3);
+        assertThat(json.readTree(response.getResponse().getContentAsString()).path("data").size()).isEqualTo(6);
         var stored = users.findByUsername(NAME).orElseThrow();
         assertThat(stored.getRole().getName()).isEqualTo(RoleName.USER);
         assertThat(stored.getPasswordHash()).startsWith("$2a$12$");
         assertThat(passwords.matches(PASSWORD, stored.getPasswordHash())).isTrue();
         assertThat(passwords.matches(PASSWORD.strip(), stored.getPasswordHash())).isFalse();
-        assertThat(new RegisterRequest(NAME, PASSWORD).toString()).doesNotContain(NAME, PASSWORD);
+        assertThat(new RegisterRequest(NAME, "Test", "Account", PASSWORD).toString()).doesNotContain(NAME, PASSWORD);
     }
 
     @Test void publicCsrfRegistrationThenExplicitLoginGrantsOnlyUserAccess() throws Exception {
         var bootstrap = mvc.perform(get("/api/auth/csrf")).andExpect(status().isOk()).andReturn();
         var session = (MockHttpSession) bootstrap.getRequest().getSession(false);
         String token = json.readTree(bootstrap.getResponse().getContentAsString()).path("data").path("token").asText();
-        String body = json.writeValueAsString(Map.of("username", NAME, "password", PASSWORD));
+        String body = json.writeValueAsString(registrationBody(Map.of("username", NAME, "password", PASSWORD)));
         mvc.perform(post("/api/auth/register").session(session).header("X-CSRF-TOKEN", token)
             .contentType("application/json").content(body)).andExpect(status().isCreated());
         mvc.perform(get("/api/auth/me").session(session)).andExpect(status().isUnauthorized());
@@ -75,7 +85,7 @@ class AccountRegistrationTests {
     }
 
     @Test void missingAndInvalidCsrfCannotCreateAnAccount() throws Exception {
-        var body = json.writeValueAsString(Map.of("username", NAME, "password", PASSWORD));
+        var body = json.writeValueAsString(registrationBody(Map.of("username", NAME, "password", PASSWORD)));
         mvc.perform(post("/api/auth/register").contentType("application/json").content(body))
             .andExpect(status().isForbidden()).andExpect(jsonPath("$.errorCode").value("FORBIDDEN"));
         mvc.perform(post("/api/auth/register").with(csrf().useInvalidToken()).contentType("application/json").content(body))
@@ -87,7 +97,7 @@ class AccountRegistrationTests {
         for (String raw : List.of("{", "null", "{}", "{\"username\":true,\"password\":{}}"))
             mvc.perform(post("/api/auth/register").with(csrf()).contentType("application/json").content(raw))
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.errorCode").value("VALIDATION_ERROR"));
-        for (String username : List.of("", "   ", "x".repeat(101)))
+        for (String username : List.of("", "   ", "x".repeat(101), "plain-user", "a@", "a@localhost", "a b@example.com"))
             register(Map.of("username", username, "password", PASSWORD)).andExpect(status().isBadRequest());
         for (String password : List.of("", " ".repeat(12), "short", "x".repeat(73), "é".repeat(37), "😀".repeat(6)))
             register(Map.of("username", NAME, "password", password)).andExpect(status().isBadRequest())
@@ -95,19 +105,33 @@ class AccountRegistrationTests {
         assertThat(users.existsByUsername(NAME)).isFalse();
     }
 
+    @Test void namesAreRequiredAndLimited() throws Exception {
+        for (String field : List.of("firstName", "lastName")) {
+            for (String value : List.of("", "   ", "x".repeat(101))) {
+                var body = registrationBody(Map.of("username", NAME, "password", PASSWORD));
+                body.put(field, value);
+                register(body).andExpect(status().isBadRequest());
+            }
+            var body = registrationBody(Map.of("username", NAME, "password", PASSWORD));
+            body.remove(field);
+            mvc.perform(post("/api/auth/register").with(csrf()).contentType("application/json")
+                .content(json.writeValueAsString(body))).andExpect(status().isBadRequest());
+        }
+    }
+
     @Test void passwordsAtCharacterAndUtf8ByteBoundariesAreAccepted() throws Exception {
         register(Map.of("username", NAME, "password", "x".repeat(12))).andExpect(status().isCreated());
-        register(Map.of("username", NAME + "-unicode", "password", "😀".repeat(18))).andExpect(status().isCreated());
-        var stored = users.findByUsername(NAME + "-unicode").orElseThrow();
+        register(Map.of("username", NAME.replace("@", "-unicode@"), "password", "😀".repeat(18))).andExpect(status().isCreated());
+        var stored = users.findByUsername(NAME.replace("@", "-unicode@")).orElseThrow();
         assertThat(passwords.matches("😀".repeat(18), stored.getPasswordHash())).isTrue();
     }
 
-    @Test void duplicateNamesAreTrimmedAndCaseSensitiveWithoutChangingExistingPassword() throws Exception {
+    @Test void duplicateEmailsAreTrimmedAndCaseInsensitiveWithoutChangingExistingPassword() throws Exception {
         register(Map.of("username", NAME, "password", PASSWORD)).andExpect(status().isCreated());
         register(Map.of("username", " " + NAME + " ", "password", "a different password"))
             .andExpect(status().isConflict()).andExpect(jsonPath("$.errorCode").value("DUPLICATE_USERNAME"));
-        register(Map.of("username", NAME + "-Case", "password", PASSWORD)).andExpect(status().isCreated());
-        register(Map.of("username", NAME + "-case", "password", PASSWORD)).andExpect(status().isCreated());
+        register(Map.of("username", NAME.replace("@", "-Case@"), "password", PASSWORD)).andExpect(status().isCreated());
+        register(Map.of("username", NAME.replace("@", "-case@"), "password", PASSWORD)).andExpect(status().isConflict());
         assertThat(passwords.matches(PASSWORD, users.findByUsername(NAME).orElseThrow().getPasswordHash())).isTrue();
     }
 

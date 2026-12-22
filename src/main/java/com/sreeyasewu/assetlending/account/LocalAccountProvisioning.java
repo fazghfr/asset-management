@@ -16,8 +16,8 @@ public class LocalAccountProvisioning {
                 throw new IllegalArgumentException("Demo passwords must have at least 12 characters and at most 72 UTF-8 bytes.");
             new TransactionTemplate(manager).executeWithoutResult(tx -> {
                 var encoder = new BCryptPasswordEncoder(12);
-                if (users.findByUsername("admin").isEmpty()) users.save(new UserAccount("admin", encoder.encode(adminPassword), roles.findByName(RoleName.ADMIN).orElseThrow()));
-                if (users.findByUsername("user").isEmpty()) users.save(new UserAccount("user", encoder.encode(userPassword), roles.findByName(RoleName.USER).orElseThrow()));
+                if (users.findByUsername("admin@example.com").isEmpty()) users.save(new UserAccount("admin@example.com", "Admin", "Account", encoder.encode(adminPassword), roles.findByName(RoleName.ADMIN).orElseThrow()));
+                if (users.findByUsername("user@example.com").isEmpty()) users.save(new UserAccount("user@example.com", "User", "Account", encoder.encode(userPassword), roles.findByName(RoleName.USER).orElseThrow()));
             });
         };
     }

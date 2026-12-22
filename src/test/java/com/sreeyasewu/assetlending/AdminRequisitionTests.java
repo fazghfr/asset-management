@@ -55,9 +55,9 @@ class AdminRequisitionTests {
     @BeforeEach void setup() {
         clear();
         var role = roles.findByName(RoleName.USER).orElseThrow();
-        owner = users.saveAndFlush(new UserAccount("lifecycle-owner", "unused", role)).getId();
-        other = users.saveAndFlush(new UserAccount("lifecycle-other", "unused", role)).getId();
-        admin = users.saveAndFlush(new UserAccount("lifecycle-admin", "unused", roles.findByName(RoleName.ADMIN).orElseThrow())).getId();
+        owner = users.saveAndFlush(new UserAccount("lifecycle-owner", "Test", "Account", "unused", role)).getId();
+        other = users.saveAndFlush(new UserAccount("lifecycle-other", "Test", "Account", "unused", role)).getId();
+        admin = users.saveAndFlush(new UserAccount("lifecycle-admin", "Test", "Account", "unused", roles.findByName(RoleName.ADMIN).orElseThrow())).getId();
         var category = categories.saveAndFlush(new Category("Lifecycle laptop"));
         asset = assets.saveAndFlush(new Asset("LIFECYCLE", "ThinkPad", category, AvailabilityStatus.AVAILABLE, null)).getId();
     }
@@ -77,7 +77,7 @@ class AdminRequisitionTests {
             return r.getId();
         });
     }
-    AccountPrincipal principal(long id, RoleName role) { return new AccountPrincipal(new Account(id, "fixture", role), "unused"); }
+    AccountPrincipal principal(long id, RoleName role) { return new AccountPrincipal(new Account(id, "fixture@example.com", "Test", "Account", role), "unused"); }
     ResultActions asAdmin(MockHttpServletRequestBuilder request) throws Exception {
         return mvc.perform(request.with(user(principal(admin, RoleName.ADMIN))).with(csrf()));
     }
@@ -121,7 +121,7 @@ class AdminRequisitionTests {
             .andExpect(jsonPath("$.pagination.totalElements").value(2)).andExpect(jsonPath("$.data[0].id").value(second))
             .andExpect(jsonPath("$.data[0].statusHistory").doesNotExist());
         asAdmin(get("/api/admin/requisitions").param("size", "1").param("page", "1")).andExpect(jsonPath("$.data[0].id").value(first));
-        for (String search : List.of("OWNER", "think", "lifecycle"))
+        for (String search : List.of("OWNER", "think", "lifecycle", "test account"))
             asAdmin(get("/api/admin/requisitions").param("search", search).param("status", "REJECTED"))
                 .andExpect(jsonPath("$.data.length()").value(1)).andExpect(jsonPath("$.data[0].id").value(first));
         asAdmin(get("/api/admin/requisitions").param("search", "%")).andExpect(jsonPath("$.data").isEmpty());
@@ -129,6 +129,7 @@ class AdminRequisitionTests {
         asAdmin(get("/api/admin/requisitions/{id}", first)).andExpect(status().isOk())
             .andExpect(jsonPath("$.data.statusHistory[0].status").value("PENDING"))
             .andExpect(jsonPath("$.data.statusHistory[1].status").value("REJECTED"))
+            .andExpect(jsonPath("$.data.requestedBy.name").value("Test Account"))
             .andExpect(jsonPath("$.data.requestedBy.passwordHash").doesNotExist());
     }
     @Test void everyInvalidStateActionFailsWithoutAdditionalHistory() throws Exception {

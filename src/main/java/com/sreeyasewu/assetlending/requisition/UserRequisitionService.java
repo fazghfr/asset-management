@@ -73,7 +73,11 @@ public class UserRequisitionService {
                 var matches = new ArrayList<Predicate>();
                 matches.add(cb.like(cb.lower(root.get("asset").get("code")), pattern, '\\'));
                 matches.add(cb.like(cb.lower(root.get("asset").get("name")), pattern, '\\'));
-                if (owner == null) matches.add(cb.like(cb.lower(root.get("requestedBy").get("username")), pattern, '\\'));
+                if (owner == null) {
+                    matches.add(cb.like(cb.lower(root.get("requestedBy").get("username")), pattern, '\\'));
+                    var fullName = cb.concat(cb.concat(root.get("requestedBy").get("firstName"), " "), root.get("requestedBy").get("lastName"));
+                    matches.add(cb.like(cb.lower(fullName), pattern, '\\'));
+                }
                 predicates.add(cb.or(matches.toArray(Predicate[]::new)));
             }
             if (status != null) {

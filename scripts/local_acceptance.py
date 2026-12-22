@@ -64,13 +64,13 @@ def main():
             process = start(log)
             fixture = acceptance.main()
             stale = acceptance.Browser()
-            stale.login("user", os.environ["DEMO_USER_PASSWORD"], "USER")
+            stale.login("user@example.com", os.environ["DEMO_USER_PASSWORD"], "USER")
             stop()
         with (root / "target/phase5-http-restart.log").open("w") as log:
             process = start(log)
             stale.call("GET", "/api/auth/me", expected=401, error="UNAUTHENTICATED")
             user = acceptance.Browser()
-            user.login("user", os.environ["DEMO_USER_PASSWORD"], "USER")
+            user.login("user@example.com", os.environ["DEMO_USER_PASSWORD"], "USER")
             detail = user.call("GET", f"/api/requisitions/me/{fixture['request']}")["data"]
             acceptance.check(detail["status"] == "RETURNED" and len(detail["statusHistory"]) == 3, "persisted history after restart")
             acceptance.check(user.call("GET", f"/api/assets?search={fixture['tag']}")["data"] == [], "persisted soft deletion")

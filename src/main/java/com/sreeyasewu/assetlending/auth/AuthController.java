@@ -52,7 +52,7 @@ public class AuthController {
 
     @PostMapping("/login")
     ApiResponse<Account> login(@Valid @RequestBody LoginRequest body, HttpServletRequest request, HttpServletResponse response) {
-        String username = TextRules.required(body.username(), TextRules.USERNAME);
+        String username = TextRules.email(body.username());
         if (body.password().getBytes(StandardCharsets.UTF_8).length > 72)
             throw new DomainException(HttpStatus.BAD_REQUEST, "VALIDATION_ERROR", "Password exceeds 72 UTF-8 bytes.");
         try {

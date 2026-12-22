@@ -25,7 +25,7 @@ public class SecurityConfiguration {
 
     @Bean UserDetailsService accountDetails(UserAccountRepository users) {
         return username -> users.findByUsername(username)
-            .map(user -> new AccountPrincipal(new Account(user.getId(), user.getUsername(), user.getRole().getName()), user.getPasswordHash()))
+            .map(user -> new AccountPrincipal(new Account(user.getId(), user.getUsername(), user.getFirstName(), user.getLastName(), user.getRole().getName()), user.getPasswordHash()))
             .orElseThrow(() -> new UsernameNotFoundException("Invalid credentials."));
     }
 
