@@ -73,10 +73,10 @@ export function Workspace({
         <div className="profile">
           <div className="account">
             <span className="avatar" aria-hidden="true">
-              {account.username.slice(0, 1).toUpperCase()}
+              {account.name.slice(0, 1).toUpperCase()}
             </span>
             <div className="identity">
-              <strong title={account.username}>{account.username}</strong>
+              <strong title={account.name}>{account.name}</strong>
               <small>{admin ? 'Administrator' : 'Karyawan'}</small>
             </div>
           </div>

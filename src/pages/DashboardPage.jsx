@@ -12,6 +12,7 @@ import {
   ErrorNotice,
   Field,
   StatusBadge,
+  TableAction,
 } from '../components/ui'
 import { useDebounced, useRemote } from '../hooks/useRemote'
 import { businessToday, dateLabel, validatePeriod } from '../lib/dates'
@@ -151,15 +152,22 @@ export function DashboardPage() {
     setNotice('')
     setOperation({ type, item })
   }
-  const action = (label, type, item, primary = false) => (
-    <Button
-      className="small"
-      primary={primary}
-      onClick={() => open(type, item)}
-    >
-      {label}
-    </Button>
-  )
+  const action = (label, type, item, primary = false) =>
+    type.endsWith('-edit') || type.endsWith('-delete') ? (
+      <TableAction
+        kind={type.endsWith('-edit') ? 'edit' : 'delete'}
+        itemName={item.name}
+        onClick={() => open(type, item)}
+      />
+    ) : (
+      <Button
+        className="small"
+        primary={primary}
+        onClick={() => open(type, item)}
+      >
+        {label}
+      </Button>
+    )
   const headers = isCategories
     ? ['Nama kategori', 'Jumlah aset aktif', 'Aksi']
     : isAssets
@@ -482,16 +490,15 @@ export function DashboardPage() {
                           <div className="actions">
                             {admin ? (
                               <>
-                                <Button
-                                  className="small"
+                                <TableAction
+                                  kind="edit"
+                                  itemName={item.name}
                                   disabled={
                                     categoriesResult.loading ||
                                     Boolean(categoriesResult.error)
                                   }
                                   onClick={() => open('asset-edit', item)}
-                                >
-                                  Ubah
-                                </Button>
+                                />
                                 {action('Hapus', 'asset-delete', item)}
                               </>
                             ) : (
@@ -507,7 +514,7 @@ export function DashboardPage() {
                           <br />
                           <span className="code">{item.asset.code}</span>
                         </td>
-                        {admin && <td>{item.requestedBy.username}</td>}
+                        {admin && <td>{item.requestedBy.name}</td>}
                         <td>{dateLabel(item.borrowDate)}</td>
                         <td>{dateLabel(item.returnDueDate)}</td>
                         <td>

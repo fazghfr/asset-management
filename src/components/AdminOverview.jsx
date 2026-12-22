@@ -116,7 +116,7 @@ export function AdminOverview({ result, onRequests, open, refresh }) {
                             {item.asset.code}
                           </span>
                         </td>
-                        <td>{item.requestedBy.username}</td>
+                        <td>{item.requestedBy.name}</td>
                         <td>
                           {pending
                             ? dateLabel(item.borrowDate) +

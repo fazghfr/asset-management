@@ -14,7 +14,13 @@ test('overview counts all approved pages, excludes reservations, and handles rea
   const item = (id, overrides = {}) => ({
     id,
     asset: { id, code: 'ASSET' + id, name: 'Office equipment ' + id },
-    requestedBy: { id: 2, username: 'employee' },
+    requestedBy: {
+      id: 2,
+      username: 'employee@example.com',
+      firstName: 'Employee',
+      lastName: 'Account',
+      name: 'Employee Account',
+    },
     borrowDate: today,
     returnDueDate: today,
     status: 'APPROVED',
@@ -32,7 +38,16 @@ test('overview counts all approved pages, excludes reservations, and handles rea
     if (url.pathname.endsWith('/auth/csrf'))
       body = { data: { headerName: 'X-CSRF-TOKEN', token: 'fixture' } }
     else if (url.pathname.endsWith('/auth/me'))
-      body = { data: { id: 1, username: 'admin', role: 'ADMIN' } }
+      body = {
+        data: {
+          id: 1,
+          username: 'admin@example.com',
+          firstName: 'Admin',
+          lastName: 'Account',
+          name: 'Admin Account',
+          role: 'ADMIN',
+        },
+      }
     else if (url.pathname.endsWith('/categories')) body = { data: [] }
     else if (url.pathname.endsWith('/admin/requisitions')) {
       if (fail)

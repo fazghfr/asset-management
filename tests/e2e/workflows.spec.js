@@ -20,11 +20,13 @@ test('real API workflows and session expiry', async ({ browser, baseURL }) => {
   const today = businessToday()
   async function login(page, username, password) {
     await page.goto('/login')
-    await field(page, 'Username').fill(username)
+    await field(page, 'Email').fill(username)
     await field(page, 'Kata sandi').fill(password)
     await button(page, 'Masuk').click()
     await expect(page).toHaveURL(
-      new RegExp('/' + (username === 'admin' ? 'admin' : 'user') + '$'),
+      new RegExp(
+        '/' + (username === 'admin@example.com' ? 'admin' : 'user') + '$',
+      ),
     )
   }
   async function save(page, name = 'Simpan') {
@@ -47,13 +49,13 @@ test('real API workflows and session expiry', async ({ browser, baseURL }) => {
   try {
     await user.goto('/admin')
     await expect(user).toHaveURL(/login$/)
-    await field(user, 'Username').fill('invalid')
+    await field(user, 'Email').fill('invalid@example.com')
     await field(user, 'Kata sandi').fill('invalid-password')
     await button(user, 'Masuk').click()
     await expect(user.getByRole('alert')).toContainText(
-      'Username atau kata sandi salah',
+      'Email atau kata sandi salah',
     )
-    await login(admin, 'admin', process.env.DEMO_ADMIN_PASSWORD)
+    await login(admin, 'admin@example.com', process.env.DEMO_ADMIN_PASSWORD)
     expect(
       (await adminContext.cookies()).find(
         (cookie) => cookie.name === 'JSESSIONID',
@@ -108,7 +110,7 @@ test('real API workflows and session expiry', async ({ browser, baseURL }) => {
     )
     await button(dialog(admin), 'Batal').click()
 
-    await login(user, 'user', process.env.DEMO_USER_PASSWORD)
+    await login(user, 'user@example.com', process.env.DEMO_USER_PASSWORD)
     await user.goto('/admin')
     await expect(user).toHaveURL(/user$/)
     await expect(button(user, 'Kelola Kategori')).toHaveCount(0)
@@ -283,7 +285,7 @@ test('real API workflows and session expiry', async ({ browser, baseURL }) => {
     await button(dialog(admin), 'Simpan').click()
     await expect(admin).toHaveURL(/login$/)
     expect(writes).toBe(1)
-    await login(admin, 'admin', process.env.DEMO_ADMIN_PASSWORD)
+    await login(admin, 'admin@example.com', process.env.DEMO_ADMIN_PASSWORD)
     const finalCategories = (
       await (
         await adminContext.request.get(process.env.E2E_API_URL + '/categories')

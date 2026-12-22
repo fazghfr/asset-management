@@ -7,7 +7,7 @@ test('registration validates, handles duplicates, and signs in with the real API
     !process.env.E2E_API_URL,
     'Use npm run test:e2e for the disposable backend.',
   )
-  const username = 'employee ' + Date.now()
+  const username = 'employee-' + Date.now() + '@example.com'
   const password = 'Office borrowing 2026!'
   await page.goto('/login')
   await page.getByRole('link', { name: 'Daftar', exact: true }).click()
@@ -15,7 +15,9 @@ test('registration validates, handles duplicates, and signs in with the real API
   await expect(
     page.getByRole('heading', { name: 'Daftar akun', exact: true }),
   ).toBeVisible()
-  await page.getByLabel('Username', { exact: true }).fill(username)
+  await page.getByLabel('Nama depan', { exact: true }).fill('Employee')
+  await page.getByLabel('Nama belakang', { exact: true }).fill('Testing')
+  await page.getByLabel('Email', { exact: true }).fill(username)
   await page.getByLabel('Kata sandi', { exact: true }).fill('short')
   await page.getByLabel('Konfirmasi kata sandi', { exact: true }).fill('short')
   await page.getByRole('button', { name: 'Daftar', exact: true }).click()
@@ -50,20 +52,18 @@ test('registration validates, handles duplicates, and signs in with the real API
   await page.getByRole('button', { name: 'Daftar', exact: true }).click()
   await expect(page).toHaveURL(/login$/)
   await expect(page.getByRole('status')).toContainText('Akun berhasil dibuat')
-  await expect(page.getByLabel('Username', { exact: true })).toHaveValue(
-    username,
-  )
+  await expect(page.getByLabel('Email', { exact: true })).toHaveValue(username)
   await page.getByRole('link', { name: 'Daftar', exact: true }).click()
   await expect(
     page.getByRole('heading', { name: 'Daftar akun', exact: true }),
   ).toBeVisible()
-  await page.getByLabel('Username', { exact: true }).fill(username)
+  await page.getByLabel('Nama depan', { exact: true }).fill('Employee')
+  await page.getByLabel('Nama belakang', { exact: true }).fill('Testing')
+  await page.getByLabel('Email', { exact: true }).fill(username)
   await page.getByLabel('Kata sandi', { exact: true }).fill(password)
   await page.getByLabel('Konfirmasi kata sandi', { exact: true }).fill(password)
   await page.getByRole('button', { name: 'Daftar', exact: true }).click()
-  await expect(page.getByRole('alert')).toContainText(
-    'Username sudah terdaftar',
-  )
+  await expect(page.getByRole('alert')).toContainText('Email sudah terdaftar')
   await page.getByRole('link', { name: 'Masuk', exact: true }).click()
   await expect(
     page.getByRole('heading', { name: 'Masuk', exact: true }),
@@ -73,12 +73,19 @@ test('registration validates, handles duplicates, and signs in with the real API
     path: '.integration/login-desktop.png',
     fullPage: true,
   })
-  await page.getByLabel('Username', { exact: true }).fill(username)
+  await page.getByLabel('Email', { exact: true }).fill(username)
   await page.getByLabel('Kata sandi', { exact: true }).fill(password)
   await page.getByRole('button', { name: 'Masuk', exact: true }).click()
   await expect(page).toHaveURL(/user$/)
   await expect(
     page.getByRole('heading', { name: 'Daftar Aset', exact: true }),
+  ).toBeVisible()
+  await expect(
+    page.getByText('Employee Testing', { exact: true }),
+  ).toBeVisible()
+  await page.reload()
+  await expect(
+    page.getByText('Employee Testing', { exact: true }),
   ).toBeVisible()
   await page.goto('/register')
   await expect(page).toHaveURL(/user$/)
@@ -104,7 +111,9 @@ test('registration rejection does not report invalid login credentials', async (
     }),
   )
   await page.goto('/register')
-  await page.getByLabel('Username', { exact: true }).fill('Akun Testing')
+  await page.getByLabel('Nama depan', { exact: true }).fill('Employee')
+  await page.getByLabel('Nama belakang', { exact: true }).fill('Testing')
+  await page.getByLabel('Email', { exact: true }).fill('testing@example.com')
   await page.getByLabel('Kata sandi', { exact: true }).fill('passwordtesting')
   await page
     .getByLabel('Konfirmasi kata sandi', { exact: true })
@@ -114,10 +123,10 @@ test('registration rejection does not report invalid login credentials', async (
     'Registrasi ditolak oleh server',
   )
   await expect(page.getByRole('alert')).not.toContainText(
-    'Username atau kata sandi salah',
+    'Email atau kata sandi salah',
   )
-  await expect(page.getByLabel('Username', { exact: true })).toHaveValue(
-    'Akun Testing',
+  await expect(page.getByLabel('Email', { exact: true })).toHaveValue(
+    'testing@example.com',
   )
   await expect(page).toHaveURL(/register$/)
 })

@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
-import { Brand } from '../components/Brand'
-import { Icon } from '../components/Icon'
+import { Brand, BrandMark } from '../components/Brand'
 import { ErrorNotice, Field } from '../components/ui'
 import { useAuth } from '../auth/context'
 import { api } from '../api/client'
@@ -55,17 +54,27 @@ export function LoginPage({ register = false }) {
     if (busy) return
     const values = new FormData(event.currentTarget)
     const username = values.get('username').trim()
+    const firstName = values.get('firstName')?.trim()
+    const lastName = values.get('lastName')?.trim()
     const password = values.get('password')
     setError(null)
     if (
       !username ||
+      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(username) ||
+      (register &&
+        (!firstName ||
+          !lastName ||
+          [...firstName].length > 100 ||
+          [...lastName].length > 100)) ||
       [...username].length > 100 ||
       !password.trim() ||
       new TextEncoder().encode(password).length > 72
     ) {
       setError(
         new Error(
-          'Isi username (maksimal 100 karakter) dan kata sandi (maksimal 72 byte).',
+          register
+            ? 'Isi email yang valid, nama depan dan belakang (maksimal 100 karakter masing-masing), dan kata sandi (maksimal 72 byte).'
+            : 'Isi email yang valid (maksimal 100 karakter) dan kata sandi (maksimal 72 byte).',
         ),
       )
       return
@@ -84,7 +93,7 @@ export function LoginPage({ register = false }) {
       if (register) {
         await api.request('/auth/register', {
           method: 'POST',
-          body: { username, password },
+          body: { username, firstName, lastName, password },
           notify: false,
         })
         navigate('/login', {
@@ -98,7 +107,7 @@ export function LoginPage({ register = false }) {
           ? new Error(
               register
                 ? 'Registrasi ditolak oleh server. Pastikan backend sudah diperbarui dan dijalankan ulang, lalu coba lagi.'
-                : 'Username atau kata sandi salah.',
+                : 'Email atau kata sandi salah.',
             )
           : failure,
       )
@@ -111,7 +120,7 @@ export function LoginPage({ register = false }) {
       <aside className="auth-brand-panel">
         <Brand />
         <div className="auth-brand-content">
-          <Icon name="assets" className="auth-symbol" />
+          <BrandMark className="auth-symbol" />
           <h2>Pengelolaan aset kantor.</h2>
           <p>Peminjaman dan pengembalian aset dalam satu sistem.</p>
         </div>
@@ -135,12 +144,40 @@ export function LoginPage({ register = false }) {
             </p>
           )}
           <form onSubmit={handleSubmit} aria-busy={busy}>
-            <Field label="Username" id="username">
+            {register && (
+              <>
+                <Field label="Nama depan" id="firstName">
+                  <input
+                    id="firstName"
+                    name="firstName"
+                    autoComplete="given-name"
+                    placeholder="Masukkan nama depan"
+                    maxLength={100}
+                    required
+                    disabled={busy}
+                  />
+                </Field>
+                <Field label="Nama belakang" id="lastName">
+                  <input
+                    id="lastName"
+                    name="lastName"
+                    autoComplete="family-name"
+                    placeholder="Masukkan nama belakang"
+                    maxLength={100}
+                    required
+                    disabled={busy}
+                  />
+                </Field>
+              </>
+            )}
+            <Field label="Email" id="username">
               <input
                 id="username"
                 name="username"
+                type="email"
+                maxLength={100}
                 autoComplete="username"
-                placeholder="Masukkan username"
+                placeholder="Masukkan email"
                 defaultValue={!register ? (location.state?.username ?? '') : ''}
                 required
                 disabled={busy}

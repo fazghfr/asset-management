@@ -137,11 +137,19 @@ h3 {
   place-items: center;
   width: 30px;
   height: 30px;
+  padding: 4px;
   flex: none;
   border: 1px solid #b8d8e7;
   border-radius: 7px;
-  background: var(--blue-bg);
+  background: #fff;
   color: var(--primary);
+}
+.brand-mark {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: var(--primary);
+  mask: url('/favicon.svg') center / contain no-repeat;
 }
 .btn {
   color: var(--ink);
@@ -173,6 +181,39 @@ h3 {
 .actions {
   display: flex;
   gap: 6px;
+}
+.btn.table-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 36px;
+  min-height: 36px;
+  padding: 8px;
+}
+.btn.table-action-edit {
+  color: #826024;
+  background: #fff8e8;
+  border-color: #e5d4ac;
+}
+.btn.table-action-delete {
+  color: #994c45;
+  background: #fcf1f0;
+  border-color: #e8cdca;
+}
+.btn.table-action-edit:hover:not(:disabled) {
+  background: #f7edce;
+  border-color: #ccb675;
+}
+.btn.table-action-delete:hover:not(:disabled) {
+  background: #f6e2df;
+  border-color: #d5aaa4;
+}
+@media (pointer: coarse) {
+  .btn.table-action {
+    width: 44px;
+    min-height: 44px;
+  }
 }
 /* Workspace */
 .shell {
@@ -447,8 +488,14 @@ td strong {
   font-size: 13px;
   font-weight: 600;
 }
+tbody tr:nth-child(odd) {
+  background: #fff;
+}
+tbody tr:nth-child(even) {
+  background: var(--soft);
+}
 tbody tr:hover {
-  background: #fafcfd;
+  background: #eaf1f5;
 }
 .code,
 .request-code {
@@ -974,8 +1021,9 @@ button.metric:hover {
 .auth-brand-panel .logo {
   width: 36px;
   height: 36px;
-  background: #ffffff1f;
-  border-color: #ffffff73;
+  padding: 5px;
+  background: #fff;
+  border-color: #fff;
   color: #fff;
 }
 .auth-brand-content {
@@ -989,10 +1037,11 @@ button.metric:hover {
   padding: 36px 0 64px;
 }
 .auth-brand-content .auth-symbol {
-  color: #d8f1fc;
   width: 52px;
   height: 52px;
-  stroke-width: 1.25;
+  padding: 9px;
+  border-radius: 8px;
+  background: #fff;
 }
 .auth-brand-content h2 {
   max-width: 13ch;

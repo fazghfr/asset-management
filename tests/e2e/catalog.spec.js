@@ -8,55 +8,69 @@ test('employee catalog explains empty results, applies dates explicitly, and pre
   let empty = false
   let fail = false
   const queries = []
-  await page.route(/\/api\/(auth|assets|categories)(\/|$|\?)/, async (route) => {
-    const url = new URL(route.request().url())
-    if (url.pathname.endsWith('/auth/csrf'))
-      return route.fulfill({
-        json: { data: { headerName: 'X-CSRF-TOKEN', token: 'fixture' } },
-      })
-    if (url.pathname.endsWith('/auth/me'))
-      return route.fulfill({
-        json: { data: { id: 2, username: 'employee', role: 'USER' } },
-      })
-    if (url.pathname.endsWith('/categories'))
-      return route.fulfill({ json: { data: [{ id: 1, name: 'Elektronik' }] } })
-    if (url.pathname.endsWith('/assets')) {
-      queries.push(url.searchParams)
-      if (fail)
+  await page.route(
+    /\/api\/(auth|assets|categories)(\/|$|\?)/,
+    async (route) => {
+      const url = new URL(route.request().url())
+      if (url.pathname.endsWith('/auth/csrf'))
         return route.fulfill({
-          status: 503,
-          json: { message: 'Server sedang tidak tersedia.' },
+          json: { data: { headerName: 'X-CSRF-TOKEN', token: 'fixture' } },
         })
-      const data =
-        empty || url.searchParams.get('search')
-          ? []
-          : [
-              {
-                id: 1,
-                code: 'LPT-001',
-                name: 'Laptop operasional',
-                category: { id: 1, name: 'Elektronik' },
-                availabilityStatus: 'AVAILABLE',
-                borrowingStatus: 'AVAILABLE',
-              },
-            ]
-      return route.fulfill({
-        json: {
-          data,
-          pagination: {
-            page: 0,
-            size: 10,
-            totalElements: data.length,
-            totalPages: data.length ? 1 : 0,
+      if (url.pathname.endsWith('/auth/me'))
+        return route.fulfill({
+          json: {
+            data: {
+              id: 2,
+              username: 'employee@example.com',
+              firstName: 'Employee',
+              lastName: 'Account',
+              name: 'Employee Account',
+              role: 'USER',
+            },
           },
-        },
+        })
+      if (url.pathname.endsWith('/categories'))
+        return route.fulfill({
+          json: { data: [{ id: 1, name: 'Elektronik' }] },
+        })
+      if (url.pathname.endsWith('/assets')) {
+        queries.push(url.searchParams)
+        if (fail)
+          return route.fulfill({
+            status: 503,
+            json: { message: 'Server sedang tidak tersedia.' },
+          })
+        const data =
+          empty || url.searchParams.get('search')
+            ? []
+            : [
+                {
+                  id: 1,
+                  code: 'LPT-001',
+                  name: 'Laptop operasional',
+                  category: { id: 1, name: 'Elektronik' },
+                  availabilityStatus: 'AVAILABLE',
+                  borrowingStatus: 'AVAILABLE',
+                },
+              ]
+        return route.fulfill({
+          json: {
+            data,
+            pagination: {
+              page: 0,
+              size: 10,
+              totalElements: data.length,
+              totalPages: data.length ? 1 : 0,
+            },
+          },
+        })
+      }
+      return route.fulfill({
+        status: 404,
+        json: { message: 'Unexpected test request' },
       })
-    }
-    return route.fulfill({
-      status: 404,
-      json: { message: 'Unexpected test request' },
-    })
-  })
+    },
+  )
   await page.goto('/user')
   await expect(
     page.getByText('Laptop operasional', { exact: true }),

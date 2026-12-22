@@ -17,7 +17,8 @@ The default API base is http://localhost:8080/api. To override it, copy .env.exa
 
 ## Features
 
-- Registration with password confirmation, validation, duplicate-username feedback, and return to login with the username prefilled.
+- Registration with required first/last names, email login, password confirmation, validation, duplicate-email feedback, and return to login with the email prefilled.
+- Full names in requester tables, request details/history, and the account menu; admin search matches requester names and emails.
 - Login, logout, session restoration, and role-based routing. Unauthenticated users go to /login; Admin and User accounts route to /admin and /user.
 - Admin overview: pending approvals, active loans, overdue counts, and upcoming returns, with direct decision/return actions. Counts include all approved pages and exclude future reservations from active loans.
 - Admin: category and asset create/edit/delete, search and filters, server pagination, request details/history, approve/reject with required notes, and return confirmation with optional notes.

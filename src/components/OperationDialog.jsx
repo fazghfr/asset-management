@@ -309,7 +309,7 @@ export function OperationDialog({
                   items={[
                     ['Aset', request.asset.name],
                     ['Kode', request.asset.code],
-                    ['Pemohon', request.requestedBy.username],
+                    ['Pemohon', request.requestedBy.name],
                     [
                       'Periode',
                       dateLabel(request.borrowDate) +
@@ -340,7 +340,7 @@ export function OperationDialog({
                         <li key={entry.id}>
                           <StatusBadge status={entry.status} />
                           <p>
-                            {entry.changedBy.username} ·{' '}
+                            {entry.changedBy.name} ·{' '}
                             {timestampLabel(entry.changedAt)}
                           </p>
                           {entry.notes && (

@@ -52,6 +52,20 @@ export function Button({
     </button>
   )
 }
+export function TableAction({ kind, itemName, ...props }) {
+  const label = kind === 'edit' ? 'Ubah' : 'Hapus'
+  return (
+    <Button
+      className={'table-action table-action-' + kind}
+      aria-label={label}
+      title={label + ' ' + itemName}
+      {...props}
+    >
+      <Icon name={kind} />
+    </Button>
+  )
+}
+
 export function ErrorNotice({ error }) {
   if (!error) return null
   return (

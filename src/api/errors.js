@@ -1,5 +1,5 @@
 const messages = {
-  DUPLICATE_USERNAME: 'Username sudah terdaftar. Gunakan username lain.',
+  DUPLICATE_USERNAME: 'Email sudah terdaftar. Gunakan email lain.',
   UNAUTHENTICATED:
     'Sesi berakhir atau akun tidak valid. Silakan masuk kembali.',
   FORBIDDEN:
