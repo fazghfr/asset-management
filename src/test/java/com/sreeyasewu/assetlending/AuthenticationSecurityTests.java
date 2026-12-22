@@ -133,7 +133,8 @@ class AuthenticationSecurityTests {
         }
         mvc.perform(post("/api/requisitions").session(user.session()).header("X-CSRF-TOKEN", user.token())).andExpect(status().isOk());
         mvc.perform(post("/api/requisitions").session(admin.session()).header("X-CSRF-TOKEN", admin.token())).andExpect(status().isForbidden());
-        mvc.perform(post("/api/admin/assets").session(admin.session()).header("X-CSRF-TOKEN", admin.token())).andExpect(status().isOk());
+        mvc.perform(post("/api/admin/assets").session(admin.session()).header("X-CSRF-TOKEN", admin.token()).contentType("application/json").content("{}"))
+            .andExpect(status().isBadRequest());
         mvc.perform(post("/api/admin/assets").session(user.session()).header("X-CSRF-TOKEN", user.token())).andExpect(status().isForbidden());
     }
 
@@ -175,7 +176,7 @@ class AuthenticationSecurityTests {
     }
 
     @RestController static class Probe {
-        @GetMapping({"/api/categories", "/api/admin/assets", "/api/assets", "/api/requisitions/me", "/api/requisitions/me/1", "/api/unplanned"}) String read() { return "ok"; }
-        @PostMapping({"/api/requisitions", "/api/admin/assets"}) String write() { return "ok"; }
+        @GetMapping({"/api/assets", "/api/requisitions/me", "/api/requisitions/me/1", "/api/unplanned"}) String read() { return "ok"; }
+        @PostMapping("/api/requisitions") String write() { return "ok"; }
     }
 }

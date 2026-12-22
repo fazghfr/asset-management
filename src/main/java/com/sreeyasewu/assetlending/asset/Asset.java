@@ -37,5 +37,11 @@ public class Asset {
     public Category getCategory() { return category; }
     public AvailabilityStatus getAvailabilityStatus() { return availabilityStatus; }
     public Instant getDeletedAt() { return deletedAt; }
+    public void update(String code, String name, Category category, AvailabilityStatus status) {
+        this.code = code;
+        this.name = name;
+        this.category = category;
+        this.availabilityStatus = status;
+    }
     public void softDelete(Instant at) { deletedAt = java.util.Objects.requireNonNull(at); }
 }
