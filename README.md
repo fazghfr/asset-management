@@ -2,7 +2,9 @@
 
 Spring Boot 4.0.11, Java 25, Maven, MySQL 8.4. Phases 0–4 provide the six-table domain, migrations, repositories, availability policy, shared HTTP infrastructure, demo provisioning, session authentication, category CRUD, Admin inventory management, User borrowing, and Admin requisition lifecycle. All twenty business endpoints are implemented.
 
-Domain/schema decisions: [Phase 0 decision log](../_docs/be/phase-0-decisions.md). API shapes: [contract v1.1](../_docs/fe/asset-borrowing-api-contracts.md).
+Domain/schema decisions: [Phase 0 decision log](../_docs/be/phase-0-decisions.md). API shapes: [contract v1.2](../_docs/fe/asset-borrowing-api-contracts.md).
+
+Account registration extends the original twenty-endpoint scope with `POST /api/auth/register` (21 business endpoints total). Public registration always creates a USER account; Admin provisioning remains trusted/local only.
 
 Phase 5 handoff: [endpoint audit and acceptance record](../_docs/be/phase-5-acceptance-record.md). Browser integration remains unverified: the supplied HTML is a simulated wireframe.
 
@@ -74,9 +76,25 @@ Select `demo` explicitly alongside a database profile. Supply passwords through 
 .\mvnw.cmd spring-boot:run '-Dspring-boot.run.profiles=mysql,demo'
 ```
 
-This creates `admin` / ADMIN and `user` / USER when absent, with BCrypt strength 12. Existing accounts are never overwritten. Passwords require 12 or more characters and at most 72 UTF-8 bytes. Missing passwords fail demo startup; the runner never logs them. Demo provisioning is disabled by default. Only required role records are seeded by migrations; there is no registration/account API.
+This creates `admin` / ADMIN and `user` / USER when absent, with BCrypt strength 12. Existing accounts are never overwritten. Passwords require 12 or more characters and at most 72 UTF-8 bytes. Missing passwords fail demo startup; the runner never logs them. Demo provisioning is disabled by default. Only required role records are seeded by migrations.
 
-These database accounts authenticate through `POST /api/auth/login`. There is no generated starter account or password. Without demo provisioning, supply accounts through your existing trusted provisioning process; no public registration route exists.
+These database accounts authenticate through `POST /api/auth/login`. There is no generated starter account or password. New Users can self-register as described below; Admin accounts require trusted provisioning.
+
+## Account registration
+
+Bootstrap `GET /api/auth/csrf`, retain its session cookie, then send `POST /api/auth/register` with that token's `X-CSRF-TOKEN` header and JSON:
+
+```json
+{"username":"new-user","password":"a-long-personal-password"}
+```
+
+Success is HTTP 201 with `{"message":"Success","data":{"id":3,"username":"new-user","role":"USER"}}`. The server always assigns USER: client fields such as `role`, `roleId`, `id`, or `passwordHash` cannot grant Admin access or override generated data. Only id/username/role are returned. Registration does not authenticate the session; next call the normal login endpoint, then refresh CSRF as described below. An existing authenticated session is preserved if it registers another account.
+
+Usernames are stripped, nonblank, at most 100 Unicode code points, and case/accent-sensitive under the database uniqueness constraint. Passwords are preserved exactly, nonblank, at least 12 Unicode characters and at most 72 UTF-8 bytes; they use BCrypt strength 12. Invalid/malformed input returns 400 `VALIDATION_ERROR`; missing/invalid CSRF returns 403 `FORBIDDEN`; an existing username returns 409 `DUPLICATE_USERNAME`. A unique database constraint also protects concurrent registration. No schema migration is needed.
+
+The local-only native Bruno collection at `api/bruno` includes folder **7. Account registration**, after the original sanity flow. It initializes a unique username, checks CSRF/validation/duplicate handling, attempts Admin role injection, registers and logs in a USER, checks `/auth/me`, verifies User/Admin access restrictions and logs out. It uses your private environment's `userPassword` for the test account (must meet the registration password limits); runtime credentials/IDs are not written into environment files. The created test account remains because there is no account deletion API. The collection and private credentials stay excluded from Git.
+
+Registration verification on 2026-12-22: MySQL-enabled `mvnw.cmd verify` passed all 117 tests with zero failures/errors/skips and built the JAR. This includes seven registration tests on H2 and the same seven on MySQL, covering public CSRF registration/login, immutable USER assignment, password hashing/limits, invalid requests, case-sensitive duplicates and concurrent duplicate HTTP responses. It used `PHASE0_MYSQL_TEST=true` and `PHASE0_TEST_DB_URL=jdbc:mysql://127.0.0.1:3306/asset_lending_registration_verify_20261222` with the existing local root defaults. Bruno CLI 4.4.0 then passed all 98 requests and 432 script tests twice against the packaged app and dedicated database `asset_lending_registration_http_20261222`, `mysql,demo`, port 18087. Logs: `target/registration-mysql-verify.log`, `target/registration-bruno-verify.log`. Verification servers were stopped; normal local accounts were not changed by these tests. Restart your usual backend process to load the new route.
 
 ## Browser authentication
 
@@ -115,7 +133,7 @@ On page reload, bootstrap CSRF and call `/auth/me` to restore account context. S
 
 The session cookie is `JSESSIONID`, host-only, path `/`, HttpOnly, SameSite=Lax, and uses cookie-only tracking (no session IDs in URLs). Local HTTP defaults to Secure=false. For HTTPS set `SESSION_COOKIE_SECURE=true`, configure exact HTTPS frontend origins, and use the same site for frontend/backend so SameSite=Lax permits credentialed requests. TLS termination/forwarded-header trust must be configured for your deployment. Cross-site embedding is outside this setup. Logout invalidates the server session and expires the cookie with the same attributes. Sessions are stored in this JVM and do not survive restarts or span replicas.
 
-Both roles can read categories. `/api/admin/**` requires ADMIN; asset browsing and owned requisition routes require USER. `/auth/me` and `/auth/logout` require authentication. Unknown routes are denied by default. Public routes are CSRF bootstrap, login (still CSRF-protected), and GET `/actuator/health`.
+Both roles can read categories. `/api/admin/**` requires ADMIN; asset browsing and owned requisition routes require USER. `/auth/me` and `/auth/logout` require authentication. Unknown routes are denied by default. Public routes are CSRF bootstrap, login and registration (both CSRF-protected), and GET `/actuator/health`.
 
 ## Categories and Admin inventory
 

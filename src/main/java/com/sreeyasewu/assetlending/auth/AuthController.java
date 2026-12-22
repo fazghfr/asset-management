@@ -1,6 +1,8 @@
 package com.sreeyasewu.assetlending.auth;
 
 import com.sreeyasewu.assetlending.common.*;
+import com.sreeyasewu.assetlending.account.AccountRegistrationService;
+import com.sreeyasewu.assetlending.account.RegisterRequest;
 import jakarta.servlet.http.*;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
@@ -25,15 +27,17 @@ public class AuthController {
     private final SessionAuthenticationStrategy sessions;
     private final CsrfTokenRepository csrf;
     private final boolean secureCookie;
+    private final AccountRegistrationService registrations;
 
     public AuthController(AuthenticationManager authenticationManager, SecurityContextRepository contexts,
             SessionAuthenticationStrategy sessions, CsrfTokenRepository csrf,
-            @Value("${server.servlet.session.cookie.secure}") boolean secureCookie) {
+            @Value("${server.servlet.session.cookie.secure}") boolean secureCookie, AccountRegistrationService registrations) {
         this.authenticationManager = authenticationManager;
         this.contexts = contexts;
         this.sessions = sessions;
         this.csrf = csrf;
         this.secureCookie = secureCookie;
+        this.registrations = registrations;
     }
 
     public record LoginRequest(@NotBlank String username, @NotBlank String password) {
@@ -62,6 +66,12 @@ public class AuthController {
         } catch (AuthenticationException exception) {
             throw new DomainException(HttpStatus.UNAUTHORIZED, "UNAUTHENTICATED", "Authentication required or invalid credentials.");
         }
+    }
+
+    @PostMapping("/register")
+    @ResponseStatus(HttpStatus.CREATED)
+    ApiResponse<Account> register(@RequestBody RegisterRequest body) {
+        return ApiResponse.success(registrations.register(body));
     }
 
     @GetMapping("/me")

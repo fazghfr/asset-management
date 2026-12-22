@@ -26,7 +26,8 @@ public class ApiExceptionHandler {
         // Classify named unique constraints without returning database messages or input values.
         String detail = String.valueOf(e.getMostSpecificCause().getMessage()).toLowerCase(Locale.ROOT);
         String code = detail.contains("uk_categories_name") ? "DUPLICATE_CATEGORY_NAME"
-            : detail.contains("uk_assets_code") ? "DUPLICATE_ASSET_CODE" : "DATA_CONFLICT";
+            : detail.contains("uk_assets_code") ? "DUPLICATE_ASSET_CODE"
+            : detail.contains("uk_users_username") ? "DUPLICATE_USERNAME" : "DATA_CONFLICT";
         return ResponseEntity.status(HttpStatus.CONFLICT).body(new ApiError("The operation conflicts with existing data.", code));
     }
     @ExceptionHandler(PessimisticLockingFailureException.class)
