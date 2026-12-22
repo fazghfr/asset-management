@@ -103,7 +103,7 @@ def main():
         "POST", f"/api/admin/requisitions/{ident}/{action}", {"notes": " Reviewed "}, code, error)
     admin.call("DELETE", f"/api/admin/assets/{asset}", expected=409, error="ASSET_HAS_ACTIVE_REQUISITIONS")
     decision(first["id"], "approve")
-    decision(second["id"], "approve", 409, "ASSET_DATE_CONFLICT")
+    decision(second["id"], "approve", 409, "ASSET_NOT_RETURNED")
     decision(second["id"], "reject")
     decision(second["id"], "reject", 409, "INVALID_STATUS_TRANSITION")
     user.call("POST", f"/api/admin/requisitions/{first['id']}/return", expected=403, error="FORBIDDEN")

@@ -131,6 +131,22 @@ class UserBorrowingTests {
         submit(body(asset, 4, 4)).andExpect(status().isCreated());
         submit(body(asset, 0, 0)).andExpect(status().isCreated());
     }
+    @Test void activeLoanBlocksBothUsersForEveryPeriodWithoutCreatingRequests() throws Exception {
+        loan(asset, owner, 0, 1, null, RequisitionStatus.PENDING, RequisitionStatus.APPROVED);
+        for (long actor : List.of(owner, other)) {
+            for (int start : List.of(0, 1, 2, 30)) {
+                as(actor, post("/api/requisitions").contentType("application/json")
+                    .content(json.writeValueAsString(body(asset, start, start))))
+                    .andExpect(status().isConflict()).andExpect(jsonPath("$.errorCode").value("ASSET_NOT_RETURNED"));
+            }
+            as(actor, get("/api/assets").param("borrowDate", TODAY.plusDays(30).toString())
+                .param("returnDueDate", TODAY.plusDays(31).toString()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data[0].borrowingStatus").value("BORROWED"))
+                .andExpect(jsonPath("$.data[0].borrowingAvailable").value(false));
+        }
+        assertThat(requests.count()).isEqualTo(1);
+        assertThat(jdbc.queryForObject("select count(*) from asset_requisition_status_history", Long.class)).isEqualTo(2);
+    }
     @Test void latestRejectedAndReturnedReleaseReservationsIncludingActualReturnDay() throws Exception {
         loan(asset, owner, 0, 5, null, RequisitionStatus.PENDING, RequisitionStatus.REJECTED);
         loan(asset, owner, -2, 5, NOW.minusSeconds(86400), RequisitionStatus.APPROVED, RequisitionStatus.RETURNED);

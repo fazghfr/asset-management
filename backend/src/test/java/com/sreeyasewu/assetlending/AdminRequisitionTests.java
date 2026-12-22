@@ -112,6 +112,10 @@ class AdminRequisitionTests {
         action(sameDay, "approve", notes("ok")).andExpect(status().isOk());
         asAdmin(get("/api/admin/assets")).andExpect(jsonPath("$.data[0].borrowingStatus").value("BORROWED"));
         long tomorrow = loan(other, 1, 1, RequisitionStatus.PENDING);
+        action(tomorrow, "approve", notes("ok")).andExpect(status().isConflict())
+            .andExpect(jsonPath("$.errorCode").value("ASSET_NOT_RETURNED"));
+        current(tomorrow, RequisitionStatus.PENDING, 1);
+        action(sameDay, "return", null).andExpect(status().isOk());
         action(tomorrow, "approve", notes("ok")).andExpect(status().isOk());
     }
     @Test void adminSearchPaginationAndHistoryIncludeAllRequestersAndDeletedAssets() throws Exception {

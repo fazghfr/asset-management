@@ -82,6 +82,30 @@ class CrossFeatureAcceptanceTests {
             .containsExactly(RequisitionStatus.PENDING, RequisitionStatus.APPROVED, RequisitionStatus.RETURNED);
         assertThat(inventory.list(null, null, null, 0, 10).data().getFirst().availabilityStatus()).isEqualTo(AvailabilityStatus.AVAILABLE);
     }
+    @Test void reservationBlocksAllDatesFromJakartaMidnightUntilReturn() {
+        var loan = user.create(owner, request(1, 1));
+        admin.approve(reviewer, loan.id(), new DecisionRequest("Future reservation"));
+        var waiting = user.create(owner, request(3, 3));
+        var existing = user.create(owner, request(4, 4));
+        admin.approve(reviewer, existing.id(), new DecisionRequest("Non-overlapping future reservation"));
+        var midnight = today.plusDays(1).atStartOfDay(clock.getZone()).toInstant();
+        clock.now = midnight.minusSeconds(1);
+        assertThat(inventory.browse(null, null, today.plusDays(30), today.plusDays(30), 0, 10)
+            .data().getFirst().borrowingAvailable()).isTrue();
+        clock.now = midnight;
+        var unavailable = inventory.browse(null, null, today.plusDays(30), today.plusDays(30), 0, 10).data().getFirst();
+        assertThat(unavailable.borrowingAvailable()).isFalse();
+        assertThat(unavailable.borrowingStatus()).isEqualTo(BorrowingStatus.BORROWED);
+        conflict("ASSET_NOT_RETURNED", () -> user.create(owner, request(30, 30)));
+        conflict("ASSET_NOT_RETURNED", () -> admin.approve(reviewer, waiting.id(), new DecisionRequest("Blocked")));
+        assertThat(user.detail(owner, existing.id()).status()).isEqualTo(RequisitionStatus.APPROVED);
+        admin.recordReturn(reviewer, loan.id(), null);
+        assertThat(inventory.browse(null, null, today.plusDays(30), today.plusDays(30), 0, 10)
+            .data().getFirst().borrowingAvailable()).isTrue();
+        admin.approve(reviewer, waiting.id(), new DecisionRequest("Returned"));
+        user.create(owner, request(1, 1));
+        conflict("ASSET_DATE_CONFLICT", () -> user.create(owner, request(4, 4)));
+    }
     @Test void futureReservationRejectionAndSoftDeletionKeepConsistentViews() {
         var rejected = user.create(owner, request(1, 2));
         admin.reject(reviewer, rejected.id(), new DecisionRequest("Declined"));

@@ -37,6 +37,7 @@ public class UserRequisitionService {
             String code = switch (availability.borrowingStatus()) {
                 case UNAVAILABLE -> "ASSET_UNAVAILABLE";
                 case OVERDUE -> "ASSET_OVERDUE";
+                case BORROWED -> "ASSET_NOT_RETURNED";
                 default -> "ASSET_DATE_CONFLICT";
             };
             throw DomainException.conflict(code, "The asset is not available for the requested dates.");

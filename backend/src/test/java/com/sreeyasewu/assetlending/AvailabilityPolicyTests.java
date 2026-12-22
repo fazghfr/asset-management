@@ -32,7 +32,7 @@ class AvailabilityPolicyTests {
         assertThat(policy.evaluate(asset,loans,new DateRange(today.plusDays(1),today.plusDays(1)),today,zone).borrowingAvailable()).isTrue();
         var withOtherLoan = List.of(loans.getFirst(), loan(RequisitionStatus.APPROVED,0,1,null));
         assertThat(policy.evaluate(asset,withOtherLoan,null,today,zone)).isEqualTo(new AvailabilityPolicy.Result(false,BorrowingStatus.BORROWED));
-        assertThat(policy.evaluate(asset,withOtherLoan,new DateRange(today,today),today,zone)).isEqualTo(new AvailabilityPolicy.Result(false,BorrowingStatus.CONFLICT));
+        assertThat(policy.evaluate(asset,withOtherLoan,new DateRange(today,today),today,zone)).isEqualTo(new AvailabilityPolicy.Result(false,BorrowingStatus.BORROWED));
     }
     @Test void unresolvedOverdueBlocksEvenDistantFuture() {
         var loans = List.of(loan(RequisitionStatus.APPROVED,-3,-1,null));
@@ -44,10 +44,12 @@ class AvailabilityPolicyTests {
         var disabled = new Asset("B","Projector",new Category("Projector"),AvailabilityStatus.UNAVAILABLE,null);
         assertThat(policy.evaluate(disabled,List.of(),null,today,zone).borrowingAvailable()).isFalse();
     }
-    @Test void currentLoanDoesNotBlockNonOverlappingFuture() {
+    @Test void currentLoanBlocksEveryPeriodUntilRecordedReturn() {
         var loans = List.of(loan(RequisitionStatus.APPROVED,0,1,null));
         assertThat(policy.evaluate(asset,loans,null,today,zone)).isEqualTo(new AvailabilityPolicy.Result(false,BorrowingStatus.BORROWED));
-        assertThat(policy.evaluate(asset,loans,new DateRange(today.plusDays(2),today.plusDays(3)),today,zone).borrowingAvailable()).isTrue();
+        for (int start : List.of(0, 1, 2, 30))
+            assertThat(policy.evaluate(asset,loans,new DateRange(today.plusDays(start),today.plusDays(start + 1)),today,zone))
+                .isEqualTo(new AvailabilityPolicy.Result(false,BorrowingStatus.BORROWED));
     }
     @Test void clockAndDateValidationUseBusinessDate() {
         var time = new BusinessTime(Clock.fixed(Instant.parse("2026-12-21T18:00:00Z"),zone));

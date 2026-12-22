@@ -96,6 +96,43 @@ class MySqlAdminRequisitionTests extends AdminRequisitionTests {
         current(a, RequisitionStatus.APPROVED, 2);
         current(b, RequisitionStatus.PENDING, 1);
     }
+    @Test void committedActiveApprovalBlocksNonOverlappingApprovalAfterWaitingForLock() throws Exception {
+        long active = loan(owner, 0, 1, RequisitionStatus.PENDING);
+        long future = loan(other, 3, 4, RequisitionStatus.PENDING);
+        var resolved = new CountDownLatch(1);
+        doAnswer(invocation -> {
+            var result = Optional.ofNullable(jdbc.queryForObject(
+                "select asset_id from asset_requisitions where id = ?", Long.class, future));
+            resolved.countDown();
+            return result;
+        }).when(requests).assetIdForRequest(future);
+        try (var executor = Executors.newSingleThreadExecutor()) {
+            Future<String> waiter = tx.execute(ignored -> {
+                service.approve(admin, active, DECISION);
+                var work = executor.submit(() -> {
+                    try { service.approve(admin, future, DECISION); return "OK"; }
+                    catch (DomainException e) { return e.code(); }
+                });
+                try { assertThat(resolved.await(5, TimeUnit.SECONDS)).isTrue(); }
+                catch (InterruptedException e) { Thread.currentThread().interrupt(); throw new IllegalStateException(e); }
+                return work;
+            });
+            assertThat(waiter.get(15, TimeUnit.SECONDS)).isEqualTo("ASSET_NOT_RETURNED");
+        }
+        current(active, RequisitionStatus.APPROVED, 2);
+        current(future, RequisitionStatus.PENDING, 1);
+    }
+    @Test void returnAndSubmissionSerializeAndAllowRequestsAfterReturn() throws Exception {
+        long active = loan(owner, 0, 1, RequisitionStatus.PENDING, RequisitionStatus.APPROVED);
+        var body = new RequisitionCreate(asset, TODAY.plusDays(30), TODAY.plusDays(30), "After return");
+        var result = race(() -> service.recordReturn(admin, active, null), () -> submissions.create(other, body));
+        assertThat(result.getFirst()).isEqualTo("OK");
+        assertThat(result.getLast()).isIn("OK", "ASSET_NOT_RETURNED");
+        current(active, RequisitionStatus.RETURNED, 3);
+        assertThat(requests.findByAssetAndLatestStatus(asset, RequisitionStatus.PENDING))
+            .hasSize(result.getLast().equals("OK") ? 1 : 0);
+        submissions.create(other, body);
+    }
     @Test void approvalAndDisablingSerializeEligibility() throws Exception {
         long id = loan(owner, 1, 2, RequisitionStatus.PENDING);
         var a = assets.findById(asset).orElseThrow();
