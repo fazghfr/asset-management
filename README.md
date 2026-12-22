@@ -1,6 +1,6 @@
 # Office asset lending backend
 
-Spring Boot 4.0.11, Java 25, Maven, MySQL 8.4. Phases 0–2 provide the six-table domain, migrations, repositories, availability policy, shared HTTP infrastructure, demo provisioning, session authentication, category CRUD, and Admin inventory management. Eleven business endpoints are implemented; nine borrowing/lifecycle endpoints belong to phases 3–4.
+Spring Boot 4.0.11, Java 25, Maven, MySQL 8.4. Phases 0–4 provide the six-table domain, migrations, repositories, availability policy, shared HTTP infrastructure, demo provisioning, session authentication, category CRUD, Admin inventory management, User borrowing, and Admin requisition lifecycle. All twenty business endpoints are implemented.
 
 Domain/schema decisions: [Phase 0 decision log](../_docs/be/phase-0-decisions.md). API shapes: [contract v1.1](../_docs/fe/asset-borrowing-api-contracts.md).
 
@@ -96,13 +96,29 @@ Use the same credentialed fetch and CSRF header as the authentication example fo
 
 `DELETE /api/admin/assets/{id}` soft deletes and returns an empty 204. Latest PENDING/APPROVED requisitions block deletion. Disabling an asset with any latest APPROVED request also returns 409 `ASSET_HAS_ACTIVE_REQUISITIONS`, including future/overdue loans. Returned/rejected history remains stored after deletion; later edits/deletes of the asset return 404. Borrowing state never changes the operational flag automatically.
 
+## User borrowing
+
+All four routes require a User session. Browse with `GET /api/assets?search=think&categoryId=1&borrowDate=2026-12-23&returnDueDate=2026-12-25&page=0&size=10`. Dates are optional as a complete pair; omitted dates evaluate business today. Only operational, non-deleted assets appear, including reservations with computed availability for the selected interval.
+
+Submit `POST /api/requisitions` with `{"assetId":1,"borrowDate":"2026-12-23","returnDueDate":"2026-12-25","necessityRemarks":"Team presentation"}` and the CSRF header. Dates must start today or later, due date must be on/after borrow date, and stripped purpose must contain 1–2000 Unicode code points. The 201 response includes the full detail with one server-generated PENDING history entry. Pending requests do not reserve dates. After input validation, missing/deleted assets return 404; operational unavailability, unresolved overdue, and date overlap return 409 with `ASSET_UNAVAILABLE`, `ASSET_OVERDUE`, and `ASSET_DATE_CONFLICT`, in that order.
+
+Read owned requests with `GET /api/requisitions/me?search=think&status=PENDING&page=0&size=10`, sorted by request timestamp then ID descending. `GET /api/requisitions/me/{id}` adds chronological status history. Non-owned details return 404. Historical asset summaries remain readable after asset deletion. See [phase 3](../_docs/be/phase-3-user-borrowing.md) for implementation and verification details.
+
+## Admin requisitions
+
+Admin sessions can list all requests through `GET /api/admin/requisitions?search=think&status=PENDING&page=0&size=10`. Search matches literal fragments of asset code/name or requester username. Results use request timestamp then ID descending; `GET /api/admin/requisitions/{id}` includes ordered history, including requests for soft-deleted assets.
+
+Use `POST /api/admin/requisitions/{id}/approve` or `/reject` with `{"notes":"Reviewed"}` and the CSRF header. Both require PENDING and stripped notes containing 1–2000 Unicode code points. Approval rechecks dates (borrow date must not have passed), asset eligibility, unresolved overdue loans, and inclusive conflicts. `POST /api/admin/requisitions/{id}/return` requires APPROVED and the borrow date to have arrived. It accepts no body or `{"notes":"Received"}`; blank optional notes become null. Return records the actual server timestamp and one history entry atomically. All transitions return updated details; repeated/invalid transitions return 409 `INVALID_STATUS_TRANSITION`.
+
+Lifecycle writes resolve only the immutable asset ID before locking the asset. Their READ COMMITTED transactions re-read the request/status and availability after acquiring the lock. Submission, decisions, returns, disabling, and deletion serialize on that same asset lock. Operational availability is preserved; current history determines borrowing availability. Lock timeouts/deadlocks map to 409 `CONCURRENT_MODIFICATION`. See [phase 4](../_docs/be/phase-4-admin-requisitions.md) for concurrency evidence.
+
 ## Verification
 
 ```powershell
 .\mvnw.cmd verify
 ```
 
-This runs H2 persistence, domain/availability, inventory HTTP/transaction, HTTP/error, BCrypt provisioning, and session/CSRF/role/CORS tests, including a real HTTP cookie lifecycle. Category/inventory security checks use actual controllers; future borrowing routes use test-only handlers. MySQL tests are skipped unless explicitly enabled. They use a separate test database, never the application database. The inventory suite clears category/asset/requisition fixtures in that database between tests, so it must contain only disposable test data:
+This runs H2 persistence, domain/availability, inventory and requisition HTTP/transaction tests, HTTP/error, BCrypt provisioning, and session/CSRF/role/CORS tests, including a real HTTP cookie lifecycle. Security checks use actual controllers. MySQL tests are skipped unless explicitly enabled. They use a separate test database, never the application database. Feature suites clear category/asset/requisition fixtures in that database between tests, so it must contain only disposable test data:
 
 ```powershell
 mysql -u root -p -e "CREATE DATABASE asset_lending_phase0_test CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_as_cs;"
@@ -112,7 +128,7 @@ $env:PHASE0_TEST_DB_URL = 'jdbc:mysql://127.0.0.1:3306/asset_lending_phase0_test
 .\mvnw.cmd verify
 ```
 
-The tests migrate and validate that schema, then exercise latest-status tie-breaks, owner filtering, soft deletion, restricted foreign keys, retained code uniqueness, date CHECKs, case-sensitive identity and UTC timestamps. Test mutations roll back; the dedicated database and Flyway tables remain for reuse. Lifecycle concurrency tests belong to phases 4/5.
+The tests migrate and validate that schema, then exercise latest-status tie-breaks, owner filtering, soft deletion, restricted foreign keys, retained code uniqueness, date CHECKs, case-sensitive identity and UTC timestamps. Persistence test mutations roll back; feature fixtures are cleared before/after tests. The dedicated database and Flyway tables remain for reuse. MySQL lifecycle tests use separate transactions/connections and bounded coordinated workers to verify overlapping/adjacent approvals, approve/reject races, duplicate returns, fresh reads after a pre-lock lookup, disabling/deletion races, and the real five-second lock timeout envelope.
 
 Build output is `target/asset-lending-0.0.1-SNAPSHOT.jar`:
 
@@ -133,3 +149,5 @@ Verification on 2026-12-22: `mvnw.cmd verify` passed all 24 tests with MySQL ena
 Phase 1 verification on 2026-12-22: `mvnw.cmd verify` passed 26 tests with six MySQL checks skipped; MySQL-enabled verification then passed all 32 tests with zero failures/errors/skips, including eight new authentication/security tests. MySQL checks reused `asset_lending_phase0_verify_20261222`. Authentication is tested with H2-backed accounts, MockMvc role probes and an embedded-server HTTP cookie lifecycle. Logs are generated at `target/phase1-verify.log` and `target/phase1-mysql-verify.log`.
 
 Phase 2 verification on 2026-12-22: default `verify` passed 34 executed tests with 14 MySQL checks skipped. Full MySQL-enabled `verify` passed all 48 tests with zero failures/errors/skips and built the executable JAR. Eight inventory tests run on H2 and repeat on MySQL 8.4.3, using the dedicated `asset_lending_phase2_verify_20261222` database. The inventory suite clears its fixtures before/after each test. Coverage includes CRUD/validation, literal search/filter combinations, deterministic pagination, database uniqueness and FK-failure mapping, soft deletion/history, current/future/overdue approval guards, and actual controller role/CSRF enforcement. Logs: `target/phase2-verify.log`, `target/phase2-mysql-verify.log`.
+
+Phase 4 verification on 2026-12-22: MySQL-enabled `mvnw.cmd verify` passed all 97 tests with zero failures/errors/skips and built the executable JAR. Ten Admin lifecycle tests run on H2 and repeat on MySQL 8.4.3, with nine additional MySQL concurrency/timeout tests. The dedicated database is `asset_lending_phase4_verify_20261222`; generated log: `target/phase4-mysql-verify.log`.

@@ -127,11 +127,13 @@ class AuthenticationSecurityTests {
         }
         mvc.perform(get("/api/admin/assets").session(admin.session())).andExpect(status().isOk());
         mvc.perform(get("/api/admin/assets").session(user.session())).andExpect(status().isForbidden());
-        for (String path : List.of("/api/assets", "/api/requisitions/me", "/api/requisitions/me/1")) {
+        for (String path : List.of("/api/assets", "/api/requisitions/me")) {
             mvc.perform(get(path).session(user.session())).andExpect(status().isOk());
             mvc.perform(get(path).session(admin.session())).andExpect(status().isForbidden());
         }
-        mvc.perform(post("/api/requisitions").session(user.session()).header("X-CSRF-TOKEN", user.token())).andExpect(status().isOk());
+        mvc.perform(get("/api/requisitions/me/{id}", Long.MAX_VALUE).session(user.session())).andExpect(status().isNotFound());
+        mvc.perform(get("/api/requisitions/me/{id}", Long.MAX_VALUE).session(admin.session())).andExpect(status().isForbidden());
+        mvc.perform(post("/api/requisitions").session(user.session()).header("X-CSRF-TOKEN", user.token())).andExpect(status().isBadRequest());
         mvc.perform(post("/api/requisitions").session(admin.session()).header("X-CSRF-TOKEN", admin.token())).andExpect(status().isForbidden());
         mvc.perform(post("/api/admin/assets").session(admin.session()).header("X-CSRF-TOKEN", admin.token()).contentType("application/json").content("{}"))
             .andExpect(status().isBadRequest());
@@ -176,7 +178,6 @@ class AuthenticationSecurityTests {
     }
 
     @RestController static class Probe {
-        @GetMapping({"/api/assets", "/api/requisitions/me", "/api/requisitions/me/1", "/api/unplanned"}) String read() { return "ok"; }
-        @PostMapping("/api/requisitions") String write() { return "ok"; }
+        @GetMapping("/api/unplanned") String read() { return "ok"; }
     }
 }

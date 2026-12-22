@@ -5,7 +5,17 @@ import org.springframework.data.repository.query.Param;
 import org.springframework.data.domain.*;
 import java.util.*;
 public interface AssetRequisitionRepository extends JpaRepository<AssetRequisition, Long>, JpaSpecificationExecutor<AssetRequisition> {
+    // Resolve only the immutable FK before taking the asset lock; do not cache a stale entity.
+    @Query("select r.asset.id from AssetRequisition r where r.id = :id")
+    Optional<Long> assetIdForRequest(@Param("id") Long id);
+    @EntityGraph(attributePaths = {"asset", "requestedBy"})
+    @Query("select r from AssetRequisition r where r.id = :id")
+    Optional<AssetRequisition> detail(@Param("id") Long id);
+    @EntityGraph(attributePaths = {"asset", "requestedBy"})
     Optional<AssetRequisition> findByIdAndRequestedById(Long id, Long ownerId);
+    @Override
+    @EntityGraph(attributePaths = {"asset", "requestedBy"})
+    Page<AssetRequisition> findAll(org.springframework.data.jpa.domain.Specification<AssetRequisition> spec, Pageable pageable);
     Page<AssetRequisition> findByRequestedById(Long ownerId, Pageable pageable);
     @Query("""
         select r from AssetRequisition r where r.asset.id = :assetId and exists (

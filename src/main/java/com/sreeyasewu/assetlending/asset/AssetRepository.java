@@ -7,6 +7,9 @@ import jakarta.persistence.LockModeType;
 import jakarta.persistence.QueryHint;
 import java.util.Optional;
 public interface AssetRepository extends JpaRepository<Asset, Long>, JpaSpecificationExecutor<Asset> {
+    @Override
+    @EntityGraph(attributePaths = "category")
+    Page<Asset> findAll(org.springframework.data.jpa.domain.Specification<Asset> spec, Pageable pageable);
     Optional<Asset> findByIdAndDeletedAtIsNull(Long id);
     Page<Asset> findByDeletedAtIsNull(Pageable pageable);
     Page<Asset> findByDeletedAtIsNullAndAvailabilityStatus(AvailabilityStatus status, Pageable pageable);

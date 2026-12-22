@@ -22,6 +22,15 @@ public class AssetService {
         this.assets = assets; this.categories = categories; this.requests = requests; this.views = views; this.time = time;
     }
     public PageResponse<AssetViewService.AssetView> list(String search, Long categoryId, AvailabilityStatus status, Integer page, Integer size) {
+        return list(search, categoryId, status, page, size, null);
+    }
+    public PageResponse<AssetViewService.AssetView> browse(String search, Long categoryId, java.time.LocalDate borrowDate,
+            java.time.LocalDate returnDueDate, Integer page, Integer size) {
+        DateRange interval = borrowDate == null && returnDueDate == null ? null : new DateRange(borrowDate, returnDueDate);
+        return list(search, categoryId, AvailabilityStatus.AVAILABLE, page, size, interval);
+    }
+    private PageResponse<AssetViewService.AssetView> list(String search, Long categoryId, AvailabilityStatus status,
+            Integer page, Integer size, DateRange interval) {
         if (categoryId != null) QueryConventions.positiveId(categoryId);
         Specification<Asset> filter = (root, query, cb) -> {
             List<Predicate> predicates = new ArrayList<>();
@@ -35,7 +44,9 @@ public class AssetService {
             }
             return cb.and(predicates.toArray(Predicate[]::new));
         };
-        return PageResponse.from(assets.findAll(filter, QueryConventions.assets(page, size)).map(asset -> views.view(asset, null)));
+        var results = assets.findAll(filter, QueryConventions.assets(page, size));
+        var mapped = views.views(results.getContent(), interval);
+        return PageResponse.from(results.map(asset -> mapped.get(asset.getId())));
     }
     @Transactional
     public AssetViewService.AssetView create(AssetWrite body) {
